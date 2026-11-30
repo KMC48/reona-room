@@ -2,7 +2,7 @@
 2:I[7121,[],""]
 3:I[4581,[],""]
 4:I[1304,[],"ClientPageRoot"]
-5:I[3340,["718","static/chunks/718-e5d35e0835dc5673.js","974","static/chunks/app/page-1ead7b9ecdb50c27.js"],"default"]
+5:I[3340,["718","static/chunks/718-e5d35e0835dc5673.js","974","static/chunks/app/page-0b741f822e042ba4.js"],"default"]
 8:I[484,[],"OutletBoundary"]
 9:"$Sreact.suspense"
 b:I[484,[],"ViewportBoundary"]
@@ -15,4 +15,4 @@ f:I[7123,[],"default",1]
 c:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
 10:I[6869,[],"IconMark"]
 a:null
-e:[["$","title","0",{"children":"REONA ROOM — 松下玲緒菜の非公式ファンアート"}],["$","meta","1",{"name":"description","content":"松下玲緒菜をイメージした非公式の2Dアニメファンアート。7つの表情と創作オリジナルセリフを楽しむキャラクタールーム。参考素材をもとにした合成音声です。"}],["$","link","2",{"rel":"shortcut icon","href":"/reona-room/favicon.svg"}],["$","link","3",{"rel":"icon","href":"/reona-room/favicon.svg"}],["$","$L10","4",{}]]
+e:[["$","title","0",{"children":"REONA ROOM — れおなの非公式ファンアート"}],["$","meta","1",{"name":"description","content":"れおなをイメージした非公式の2Dアニメファンアート。7つの表情と創作オリジナルセリフを楽しむキャラクタールーム。参考素材をもとにした合成音声です。"}],["$","link","2",{"rel":"shortcut icon","href":"/reona-room/favicon.svg"}],["$","link","3",{"rel":"icon","href":"/reona-room/favicon.svg"}],["$","$L10","4",{}]]
