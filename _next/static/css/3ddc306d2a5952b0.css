@@ -199,3 +199,21 @@
   .room-focus .room-display-trigger {font-size:12px;padding:0 6px}
   .room-focus .stage-screen,.room-focus .stage-expand {min-width:30px;width:30px;padding:0}
 }
+
+.emotion-grid .stage-smile-button {
+  grid-column: 1 / -1;
+  height: 46px !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.emotion-grid .stage-smile-button svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+.emotion-grid .stage-smile-button.selected::after {width: 48px}
+@media (max-width: 740px) {
+  .emotion-grid .stage-smile-button {height: 42px !important}
+  .emotion-grid .stage-smile-button span {font-size: 13px}
+}
