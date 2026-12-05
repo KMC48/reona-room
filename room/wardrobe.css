@@ -1,0 +1,20 @@
+.outfit-switch select {
+  display: none;
+  border: 0;
+  border-radius: 20px;
+  min-height: 36px;
+  padding: 0 7px;
+  background-color: #fffcf6;
+  color: #593e45;
+  font: inherit;
+  font-size: 13px;
+}
+.fabric-sailor { background: linear-gradient(130deg,#263451 47%,#f8f6ed 47% 62%,#a73246 62%); }
+.fabric-maid { background: linear-gradient(130deg,#b73c51 49%,#fff9f0 49% 78%,#e4999c 78%); }
+@media (max-width: 1099px) {
+  .outfit-switch select { display: block; max-width: 114px; }
+  .outfit-switch label { display: none; }
+}
+@media (max-width: 560px) {
+  .room-focus .outfit-switch select { max-width: 104px; }
+}

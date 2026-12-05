@@ -1,0 +1,10 @@
+{
+  "uniform": {
+    "label": "ブレザー",
+    "rig": "uniform"
+  },
+  "stage": {
+    "label": "ステージ衣装",
+    "rig": "stage"
+  }
+}
