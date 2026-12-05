@@ -36,7 +36,7 @@ def wardrobe(script, html):
         options.append(f'<option value="{key}"{selected}>{label}</option>')
         labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
         catalogue[key] = {"label": item["label"]}
-        rigs[key] = item["rig"]
+        rigs[key] = {"base": item["rig"], **item.get("motion", {})}
         for pose, suffix in [("portrait", ""), ("wave", "-wave")]:
             file = f"wardrobe/{key}{suffix}.webp"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
@@ -46,9 +46,11 @@ def wardrobe(script, html):
     assert count == 1
     start = script.index("let V={uniform:")
     end = script.index(',Y="reona-room.outfit"', start)
-    script = script[:start] + "const outfitRig=" + json.dumps(rigs, **COMPACT) + ";let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
+    profiles = "const outfitRig=Object.fromEntries(Object.entries(" + json.dumps(rigs, **COMPACT) + ").map(([key,{base,...overrides}])=>[key,Object.keys(overrides).length?{...F[base],...overrides}:F[base]]));"
+    script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
-    script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?F[outfitRig[n.outfit]]:null')
+    script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
+    script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')
     select_js = '(0,r.jsx)("select",{"aria-label":"れおなの衣装",value:C??"uniform",onChange:event=>P(event.target.value),children:Object.keys(V).map(key=>(0,r.jsx)("option",{value:key,children:V[key].label},key))}),'
     script = sub_once(script, 'Object.keys(V).map(e=>(0,r.jsxs)("label"', select_js + 'Object.keys(V).map(e=>(0,r.jsxs)("label"')
     return script, html

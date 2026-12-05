@@ -6,5 +6,10 @@
   "stage": {
     "label": "ステージ衣装",
     "rig": "stage"
+  },
+  "sailor": {
+    "label": "セーラー服",
+    "rig": "uniform",
+    "motion": { "registration": [1.12, 16.9] }
   }
 }
