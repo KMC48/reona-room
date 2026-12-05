@@ -58,9 +58,30 @@ def wardrobes(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def send(page, words):
+    page.get_by_role("textbox", name="キャラクターへのメッセージ").fill(words)
+    page.get_by_role("button", name="メッセージを送る").click()
+    return page.locator(".chat-message.assistant").last
+
+
+def originals(page):
+    topics = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
+    prompts = ["こんにちは", "おはよう", "ただいま", "お腹すいた", "パンがいい", "ご飯にする", "行ってきます",
+               "チェキ撮ろう", "れおなちゃんかわいい", "雨の日", "今日は誕生日", "セーラー服似合う"]
+    for topic, words in zip(topics, prompts, strict=True):
+        for expected in topic["lines"]:
+            message = send(page, words)
+            expect(message.locator("p")).to_have_text(expected)
+            expect(message.locator("small")).to_contain_text("創作")
+        expect(send(page, words).locator("p")).to_have_text(topic["lines"][0])
+    previous = send(page, "不安だから話を聞いて").inner_text()
+    assert "聞くよ" in previous
+    assert "手を振る" in (send(page, "手を振って") and page.locator(".character-canvas").get_attribute("aria-label"))
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("unit", choices=["wardrobe"])
+    parser.add_argument("unit", choices=["wardrobe", "originals"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
@@ -73,7 +94,7 @@ def main():
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
             page.goto(url, wait_until="domcontentloaded")
             expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ブレザーのれおな"), timeout=35000)
-            wardrobes(page)
+            {"wardrobe": wardrobes, "originals": originals}[args.unit](page)
             assert not errors, errors
             print(args.unit, width, "PASS", flush=True)
             ctx.close()

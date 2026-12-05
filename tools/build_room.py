@@ -61,6 +61,16 @@ def build():
     previous_css, = set(re.findall(r'/css/([0-9a-f]{16}\.css)', html))
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
     js, html = wardrobe(js, html)
+    topics = json.loads((DATA / "original-dialogue.json").read_bytes())
+    dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
+    js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
+    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "(meetVoice!==undefined&&meetTopicReply(e))||extraRoomReply(e,H.current)||")
+    original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
+    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう"]
+    js = sub_once(js, json.dumps(original_prompts, **COMPACT), json.dumps(prompts, **COMPACT))
+    chips = "".join("<button>" + escape(prompt) + "</button>" for prompt in prompts)
+    html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
+    assert count == 1
     css = (STYLES / BASE_STYLE).read_text("utf8") + "\n" + (DATA / "wardrobe.css").read_text("utf8")
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
