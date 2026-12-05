@@ -1,39 +1,13 @@
 """Exercise the exported room in Chrome. Requires Python Playwright and Chrome."""
 import argparse
-from contextlib import contextmanager
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
-from threading import Thread
-from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from preview_room import preview
 
 ROOT = Path(__file__).resolve().parents[1]
-PREFIX = "/reona-room/"
-
-
-@contextmanager
-def preview():
-    class Handler(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def translate_path(self, path):
-            route = unquote(urlsplit(path).path)
-            candidate = (ROOT / route[len(PREFIX):]).resolve()
-            if route.startswith(PREFIX) and candidate.is_relative_to(ROOT):
-                return str(candidate)
-            return str(ROOT / ".missing")
-
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}{PREFIX}"
-        finally:
-            server.shutdown()
 
 
 def choose(page, key):
@@ -145,6 +119,11 @@ def voice(page):
 
 def room_controls(page):
     page.get_by_role("button", name="キャラクターを大きく表示").click()
+    assert page.locator(".stage-top").evaluate("""bar => {
+      const visible = [...bar.querySelectorAll(':scope > fieldset, :scope > button, .room-display-trigger')]
+        .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect()).sort((a,b) => a.left-b.left);
+      return visible.every((r,i) => r.left >= 0 && r.right <= innerWidth+1 && (!i || visible[i-1].right <= r.left+1));
+    }"""), "The expanded wardrobe and controls overlap"
     page.get_by_role("button", name="全画面表示にする").click()
     expect(page.get_by_role("button", name="全画面表示を終了")).to_be_visible()
     assert page.evaluate("!!document.fullscreenElement")
@@ -179,23 +158,32 @@ def room_controls(page):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("unit", choices=["wardrobe", "originals", "quotations", "voice", "controls"])
+    checks = {"wardrobe": wardrobes, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
+    parser.add_argument("unit", choices=[*checks, "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
-        for width in [375, 1280]:
+        if args.unit == "all":
+            initial = browser.new_context(java_script_enabled=False)
+            page = initial.new_page()
+            page.goto(url)
+            assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            expect(page.locator(".connection-note")).to_contain_text("収録時の発言")
+            initial.close()
+            print("Initial HTML PASS", flush=True)
+        for width in ([320, 375, 1280] if args.unit == "all" else [375, 1280]):
             ctx = browser.new_context(viewport={"width": width, "height": 850}, locale="ja-JP", reduced_motion="reduce")
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
-            page.goto(url, wait_until="domcontentloaded")
-            expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ブレザーのれおな"), timeout=35000)
-            {"wardrobe": wardrobes, "originals": originals, "quotations": quotations,
-             "voice": voice, "controls": room_controls}[args.unit](page)
+            for unit in (checks if args.unit == "all" else [args.unit]):
+                page.goto(url, wait_until="domcontentloaded")
+                expect(page.get_by_role("button", name="特典会モード", exact=True)).to_be_enabled(timeout=35000)
+                checks[unit](page)
+                print(unit, width, "PASS", flush=True)
             assert not errors, errors
-            print(args.unit, width, "PASS", flush=True)
             ctx.close()
         browser.close()
 
