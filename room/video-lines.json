@@ -1,0 +1,179 @@
+[
+  {
+    "id": "recorded-welcome",
+    "text": "今日は来てくれてありがとう。",
+    "source": "V10",
+    "start": 4.87,
+    "end": 8.18,
+    "topics": [
+      "来室",
+      "挨拶",
+      "感謝"
+    ]
+  },
+  {
+    "id": "recorded-happy",
+    "text": "すごく嬉しいです。",
+    "source": "V10",
+    "start": 20.25,
+    "end": 21.93,
+    "topics": [
+      "喜び",
+      "再会"
+    ]
+  },
+  {
+    "id": "recorded-visit",
+    "text": "遊びにおいでね。",
+    "source": "V10",
+    "start": 23.96,
+    "end": 25.09,
+    "topics": [
+      "また会う",
+      "挨拶"
+    ]
+  },
+  {
+    "id": "recorded-encourage",
+    "text": "元気出して！ 頑張るの！",
+    "source": "V06",
+    "start": 15.48,
+    "end": 18.31,
+    "topics": [
+      "応援",
+      "疲れた"
+    ]
+  },
+  {
+    "id": "recorded-cheer",
+    "text": "頑張って、頑張って！",
+    "source": "V06",
+    "start": 20.62,
+    "end": 22.83,
+    "topics": [
+      "応援",
+      "仕事",
+      "勉強"
+    ]
+  },
+  {
+    "id": "recorded-bye",
+    "text": "じゃあね、頑張ってね。",
+    "source": "V06",
+    "start": 27.18,
+    "end": 28.79,
+    "topics": [
+      "また会う",
+      "応援"
+    ]
+  },
+  {
+    "id": "recorded-thanks",
+    "text": "いつもありがとう。",
+    "source": "V04",
+    "start": 44.55,
+    "end": 45.59,
+    "topics": [
+      "感謝",
+      "再会"
+    ]
+  },
+  {
+    "id": "recorded-like-that",
+    "text": "そういうところがすごい好き。",
+    "source": "V04",
+    "start": 39.51,
+    "end": 42.35,
+    "topics": [
+      "好き",
+      "褒める"
+    ]
+  },
+  {
+    "id": "recorded-like",
+    "text": "普通に好き。",
+    "source": "V04",
+    "start": 42.7,
+    "end": 44.04,
+    "topics": [
+      "好き",
+      "照れ"
+    ]
+  },
+  {
+    "id": "recorded-ask-like",
+    "text": "どこが好きですか？",
+    "source": "V03",
+    "start": 10.93,
+    "end": 12.44,
+    "topics": [
+      "好き",
+      "質問"
+    ]
+  },
+  {
+    "id": "recorded-okay",
+    "text": "いいの？",
+    "source": "V01",
+    "start": 19.54,
+    "end": 20.91,
+    "topics": [
+      "質問",
+      "確認"
+    ]
+  },
+  {
+    "id": "recorded-understand",
+    "text": "分かった？",
+    "source": "V01",
+    "start": 23.12,
+    "end": 24.06,
+    "topics": [
+      "質問",
+      "確認"
+    ]
+  },
+  {
+    "id": "recorded-pollen",
+    "text": "まず花粉をどうにかした方がいいと思う。",
+    "source": "V05",
+    "start": 31.13,
+    "end": 34.1,
+    "topics": [
+      "雑談",
+      "花粉"
+    ]
+  },
+  {
+    "id": "recorded-serious",
+    "text": "これは重大なことですよ。",
+    "source": "V07",
+    "start": 7.78,
+    "end": 11.07,
+    "topics": [
+      "冗談",
+      "リアクション"
+    ]
+  },
+  {
+    "id": "recorded-thank-you",
+    "text": "ありがとう。",
+    "source": "V08",
+    "start": 3.54,
+    "end": 5.19,
+    "topics": [
+      "感謝"
+    ]
+  },
+  {
+    "id": "recorded-praise",
+    "text": "すごい真面目で、すごいなって思います。",
+    "source": "V09",
+    "start": 30.7,
+    "end": 35.62,
+    "topics": [
+      "褒める",
+      "応援"
+    ]
+  }
+]

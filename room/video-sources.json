@@ -1,0 +1,38 @@
+{
+  "V01": {
+    "sha256": "4b6b9555f086ef75353a0f63987698e59e05b40ad2c5e4841072de426edc0ad5",
+    "seconds": 25.495
+  },
+  "V03": {
+    "sha256": "601dbab04726f33eaf09b47bf0f8098430338fe078df73a5eccdb0dba314579c",
+    "seconds": 39.358
+  },
+  "V04": {
+    "sha256": "f402d9872cd4b3f02fe77ed956673863dfaccb566c6fd0059a0530845c1fbd3e",
+    "seconds": 45.79
+  },
+  "V05": {
+    "sha256": "b5cb2a0c695deafd5b74e949a1459ea1c2cec0dac0987b6038e90e2712608cfb",
+    "seconds": 34.319
+  },
+  "V06": {
+    "sha256": "2cb271a221aec577a89b1709a9e27627c75a1786d954d80bf7c32f982abdd496",
+    "seconds": 31.115
+  },
+  "V07": {
+    "sha256": "e3cad5b51835d437afa8fabde6ba2238b2ca3b235f7e3b811c8da4b5d03f6822",
+    "seconds": 32.02
+  },
+  "V08": {
+    "sha256": "5ee480fef4d3a38243c9d175088b85312ecf3431b9525b7c6cb8b01fb9cd8905",
+    "seconds": 58.236
+  },
+  "V09": {
+    "sha256": "0c4d6fac05413e4e2c0c98d56458026bae78943777a887e990f68ff4feb01081",
+    "seconds": 44.395
+  },
+  "V10": {
+    "sha256": "817f032ff360d88b432af9daa97f3ae2993b0b3e69d0f124e3d35195b33b00cf",
+    "seconds": 26.909
+  }
+}

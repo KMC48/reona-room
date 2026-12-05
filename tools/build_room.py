@@ -54,6 +54,32 @@ def wardrobe(script, html):
     return script, html
 
 
+def attribution(js, html):
+    changes = [
+        ('const autoStageSmile =', 'const [activeQuote,setActiveQuote]=(0,n.useState)(null);\nconst autoStageSmile ='),
+        ('((e,a,r=!1,aloud)=>{autoStageSmile', '((e,a,r=!1,aloud,quote=null)=>{setActiveQuote(quote);autoStageSmile'),
+        ('{role:"assistant",content:s}', '{role:"assistant",content:s,quote}'),
+        ('q(a.emotion,a.text,!0,meetVoice);return a.text', 'q(a.emotion,a.text,!0,meetVoice,a.quote);return {text:a.text,quote:a.quote}'),
+        ('{ message, reply }]);', '{ message, reply:reply.text, quote:reply.quote }]);'),
+        ('exchanges.map(({ message, reply }, index)', 'exchanges.map(({ message, reply, quote }, index)'),
+        ('("b", { children: idolName })', '("b", { children: quote ? quoteCaption(quote) : idolName + " · 創作" })'),
+        ('className:"dialogue-meta",children:[(0,r.jsx)("span",{children:"れおな"})',
+         'className:"dialogue-meta",children:[(0,r.jsx)("span",{children:"れおな"}),activeQuote&&(0,r.jsx)("small",{className:"quote-source",children:quoteCaption(activeQuote)})'),
+        ('"あなた":"れおな \\xb7 創作"', '"あなた":e.quote?quoteCaption(e.quote):"れおな · 創作"'),
+        ('text:"れおなをイメージした非公式ファンアートだよ。ここでの言葉はすべて創作。表情とひとことを楽しんでね。',
+         'text:"ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。'),
+    ]
+    for before, after in changes:
+        js = sub_once(js, before, after)
+    for before, after in [
+        ('セリフは全て創作です。', '「動画のセリフ」は収録時の発言です。ほかのセリフは創作です。'),
+        ('参考音声をもとにした合成音声です。', '読み上げには合成音声を使用しています。'),
+    ]:
+        js = sub_once(js, before, after)
+        html = html.replace(before, after)
+    return js, html
+
+
 def build():
     entry = ROOT / "index.html"
     html = entry.read_text("utf8")
@@ -63,14 +89,21 @@ def build():
     js, html = wardrobe(js, html)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
+    video = json.loads((DATA / "video-lines.json").read_bytes())
+    sources = json.loads((DATA / "video-sources.json").read_bytes())
+    assert len({line["id"] for line in video}) == len(video)
+    assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
+    dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
     js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "(meetVoice!==undefined&&meetTopicReply(e))||extraRoomReply(e,H.current)||")
+    js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
-    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう"]
+    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう", "動画のセリフ"]
     js = sub_once(js, json.dumps(original_prompts, **COMPACT), json.dumps(prompts, **COMPACT))
     chips = "".join("<button>" + escape(prompt) + "</button>" for prompt in prompts)
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
+    js, html = attribution(js, html)
     css = (STYLES / BASE_STYLE).read_text("utf8") + "\n" + (DATA / "wardrobe.css").read_text("utf8")
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
