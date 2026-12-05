@@ -1,6 +1,7 @@
 """Rebuild the static export from its shipped baseline and the room's editable data."""
 from hashlib import sha256
 from html import escape
+from base64 import b64encode
 import json
 from pathlib import Path
 import re
@@ -82,6 +83,17 @@ def attribution(js, html):
     return js, html
 
 
+def voice_bank(js):
+    bank = json.loads((ROOT / "voice/index.json").read_bytes())
+    clips = {}
+    for text, entry in bank.items():
+        assert (ROOT / "voice" / entry["file"]).is_file()
+        clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii")]
+    begin = js.index("const recordedReonaLines=")
+    end = js.index(";\nfunction stopReonaAudio", begin)
+    return js[:begin] + "const recordedReonaLines=" + json.dumps(clips, **COMPACT) + js[end:]
+
+
 def build():
     entry = ROOT / "index.html"
     html = entry.read_text("utf8")
@@ -106,6 +118,7 @@ def build():
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
     js, html = attribution(js, html)
+    js = voice_bank(js)
     css = (STYLES / BASE_STYLE).read_text("utf8") + "\n" + (DATA / "wardrobe.css").read_text("utf8")
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"

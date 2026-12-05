@@ -108,9 +108,78 @@ def quotations(page):
     dialog.get_by_role("button", name="特典会モードを閉じる").click()
 
 
+def voice(page):
+    bank = json.loads((ROOT / "voice/index.json").read_bytes())
+    daily = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
+    quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
+    texts = [s for t in daily for s in t["lines"]] + [q["text"] for q in quotes]
+    texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
+    rows = [bank[text] for text in texts]
+    assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
+    page.evaluate("""async rows => {
+      const decoder = new AudioContext();
+      try {
+        for (const {file, duration, envelope} of rows) {
+          const response = await fetch('voice/' + file);
+          if (!response.ok) throw Error(file);
+          const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
+          if (Math.abs(buffer.duration - duration) > .09 || Math.abs(envelope.length * .04 - duration) > .09)
+            throw Error('Voice/animation duration mismatch: ' + file);
+        }
+      } finally { await decoder.close(); }
+    }""", rows)
+    page.evaluate("""() => {
+      const play = HTMLMediaElement.prototype.play;
+      window.playedClips = [];
+      HTMLMediaElement.prototype.play = function() {
+        this.addEventListener('playing', () => window.playedClips.push(this.currentSrc), {once:true});
+        return play.call(this);
+      };
+    }""")
+    page.locator("#voice-toggle").click()
+    for prompt, wanted in [("おはよう", daily[1]["lines"][0]), ("動画のセリフ", quotes[0]["text"])]:
+        expect(send(page, prompt).locator("p")).to_have_text(wanted)
+        page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))", arg=bank[wanted]["file"])
+    page.locator("#voice-toggle").click()
+
+
+def room_controls(page):
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    page.get_by_role("button", name="全画面表示にする").click()
+    expect(page.get_by_role("button", name="全画面表示を終了")).to_be_visible()
+    assert page.evaluate("!!document.fullscreenElement")
+    page.get_by_role("button", name="音声をオンにする").click()
+    page.get_by_role("button", name="音声をオフにする").click()
+    settings = page.get_by_role("button", name="背景設定")
+    settings.click()
+    expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
+    for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
+        page.get_by_role("radio", name=label, exact=True).check()
+        expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
+    page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").uncheck()
+    expect(page.get_by_role("group", name="表情の選択")).to_have_count(0)
+    page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").check()
+    page.get_by_role("button", name="キャラクターのみ表示", exact=True).click()
+    expect(page.locator(".dialogue-bubble")).to_be_hidden()
+    page.get_by_role("button", name="キャラクターのみの表示を終了").click()
+    field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+    field.fill("動画のセリフ")
+    field.press("Enter")
+    expect(page.locator(".dialogue-meta small")).to_contain_text("動画のセリフ")
+    choose(page, "stage")
+    expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
+    field.fill("アンコール！")
+    field.press("Enter")
+    expect(page.get_by_role("button", name="ステージ笑顔", exact=True)).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="全画面表示を終了").click()
+    if page.get_by_role("button", name="通常表示に戻す").is_visible():
+        page.get_by_role("button", name="通常表示に戻す").click()
+    expect(page.get_by_role("heading", name="ひとこと会話")).to_be_visible()
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("unit", choices=["wardrobe", "originals", "quotations"])
+    parser.add_argument("unit", choices=["wardrobe", "originals", "quotations", "voice", "controls"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
@@ -123,7 +192,8 @@ def main():
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
             page.goto(url, wait_until="domcontentloaded")
             expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ブレザーのれおな"), timeout=35000)
-            {"wardrobe": wardrobes, "originals": originals, "quotations": quotations}[args.unit](page)
+            {"wardrobe": wardrobes, "originals": originals, "quotations": quotations,
+             "voice": voice, "controls": room_controls}[args.unit](page)
             assert not errors, errors
             print(args.unit, width, "PASS", flush=True)
             ctx.close()
