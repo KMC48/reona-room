@@ -7,11 +7,12 @@ const imminentHarm = /今(?:すぐ|から|まさに).{0,10}(?:死ぬ|死のう|�
 const urgentAnswer = /^(?:(?:うん|はい|そう|そうだよ|ある|あるよ|たぶん|わからない|分からない|危ない|助けて|たすけて)|(?:今は?|もう)?(?:安全じゃない|大丈夫じゃない|ひとりだと危ない|傷つけそう|やってしまいそう|止められない))[。!！…]*$/u;
 const safeAnswer = /^(?:ううん|いいえ|ない(?:よ|です)?|(?:今は?|今すぐは)?(?:ない|大丈夫|安全)(?:だよ|です)?|(?:今は?|今すぐは)?(?:傷つけるつもりはない|しない(?:よ)?))[。!！…]*$/u;
 
-function supportReply(message, memory) {
+function supportReply(message, memory, inMeet) {
   const text = message.normalize("NFKC").replace(/\s+/gu, "")
     .replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 96));
   const pending = memory.support;
   function respond(kind) {
+    delete memory.momentPrompt;
     memory.support = kind;
     memory.listening = true;
     return {emotion: "neutral", text: chooseCareLine(memory, "support-" + kind, supportLines[kind])};
@@ -31,6 +32,10 @@ function supportReply(message, memory) {
     if (/傷つけそう/u.test(disclosure)) return respond("urgent");
     if (/^(?:今は?|今も)?(?:ひとり|一人|1人)(?:ぼっち|きり|です|だよ|だ|でいる)?[。!…]*$|誰もいない|だれもいない|連絡できる人がいない|誰にも連絡できない/u.test(text)) return respond("company");
     if (/^(?:うん|はい|そう|まだ|わからない|分からない|ありがとう|聞いて|きいて|つらい|しんどい|どうしたらいい)[。!！…]*$/u.test(text)) return respond(pending === "urgent" ? "urgent" : "listen");
+  }
+  if (!inMeet && !pending) {
+    const personal = personalMemoryReply(message, memory);
+    if (personal) return personal;
   }
   const loss = /推しろす|推し(?:が|の)(?:いなくな|卒業|引退|活動終了)|推しに(?:もう)?会えな|推しを失/u.test(text);
   if (loss || /もう限界|何もかも(?:嫌|いや)|もう(?:全部)?(?:嫌|いや)|心が折れ|もうむり|もう無理|誰にも必要とされてな/u.test(text)) {

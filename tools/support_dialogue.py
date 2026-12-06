@@ -2,7 +2,7 @@
 
 def install(js, replace):
     js = replace(js, 'const care=careReply(e,H.current,',
-                 'const care=supportReply(e,H.current)||careReply(e,H.current,')
+                 'const care=supportReply(e,H.current,meetVoice!==undefined)||careReply(e,H.current,')
     # The new router also covers every phrase in the baseline danger rule.
     js = replace(js, 'careTopics.find(item => item.match.test(item.id === "cheer" ? encouragement : normalized))',
                  '''careTopics.find(item => item.id !== "danger" && item.match.test(

@@ -1,0 +1,179 @@
+.conversation-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 9px;
+  padding: 9px 17px;
+  border: 1px solid #743e50;
+  border-radius: 24px;
+  background: #814958;
+  color: #fffaf3;
+  font: 600 14px/1.4 "Yu Gothic", Meiryo, sans-serif;
+  text-shadow: none;
+  cursor: pointer;
+}
+.conversation-start::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.conversation-start:hover { background: #6e394a; }
+.stage .dialogue-bubble:has(.conversation-start) p { min-height: 0; }
+.stage:has(.conversation-start) .character-name { bottom: 222px; }
+.control-panel > .conversation-section {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.conversation-heading { margin-bottom: 12px; }
+.conversation-memory-note {
+  margin: -5px 0 12px;
+  color: #705c55;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.conversation-heading h1 {
+  margin: 0;
+  color: #4d3c37;
+  font: 500 clamp(22px, 2.2vw, 29px)/1.4 "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+.conversation-finish {
+  min-height: 44px;
+  padding: 3px 7px;
+  background: transparent;
+  color: #704954;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.focus-interactions > .conversation-finish {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #d4c6b5;
+  border-radius: 8px;
+  background: #fffaf3;
+  text-decoration: none;
+}
+.conversation-section > .suggestions button {
+  min-height: 44px;
+  color: #734854;
+  border-color: #d9c5bc;
+  font-size: 13px;
+}
+.chat-more { margin-top: 10px; }
+.chat-more > summary, .emotion-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 12px;
+  color: #67544c;
+  list-style: none;
+  cursor: pointer;
+}
+.chat-more > summary { justify-content: flex-start; font-size: 13px; }
+.chat-more > summary::-webkit-details-marker, .emotion-section > summary::-webkit-details-marker { display: none; }
+.chat-more > summary::after, .emotion-section > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.chat-more[open] > summary::after, .emotion-section[open] > summary::after { transform: rotate(225deg); }
+.chat-more .quote-buttons { margin-top: 8px; }
+.control-panel > .emotion-section {
+  margin: 16px 0 0;
+  padding: 5px 0;
+  border-block: 1px solid #e3d9cb;
+}
+.emotion-section > summary h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.emotion-section[open] > summary { margin-bottom: 6px; }
+.room .conversation-start:focus-visible, .room .conversation-finish:focus-visible,
+.room details > summary:focus-visible { outline: 2px solid #814958; outline-offset: 2px; }
+
+@media (min-width: 961px), (min-width: 741px) and (pointer: fine) {
+  .room:not(.room-focus, .room-meeting) .stage {
+    /* The right column can grow with chat history while the stage remains in view. */
+    align-self: start;
+    position: sticky;
+    top: 10px;
+    width: 100%;
+    height: min(760px, calc(100svh - 130px));
+    min-height: min(600px, calc(100svh - 130px));
+  }
+}
+@media (max-width: 740px), (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
+  .room:not(.room-focus, .room-meeting) .stage:has(.conversation-start) {
+    /* The header is still on screen before the first tap; leave room for the input dock. */
+    --entry-stage-height: max(145px, calc(var(--chat-stage-space) - var(--entry-header-space, 96px)));
+    height: min(64svh, var(--entry-stage-height));
+    min-height: min(480px, var(--entry-stage-height));
+  }
+  .room:not(.room-focus, .room-meeting):has(.conversation-section[data-starters-open]) {
+    --chat-stage-space: calc(var(--chat-visible-height, 100dvh) - 126px - env(safe-area-inset-bottom));
+  }
+  .room:not(.room-focus, .room-meeting):has(.conversation-section[data-starters-open])::after {
+    height: calc(116px + max(6px, env(safe-area-inset-bottom)));
+  }
+  .conversation-section[data-starters-open] > .suggestions {
+    position: fixed;
+    z-index: 18;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--chat-keyboard-inset) + max(6px, env(safe-area-inset-bottom)) + 60px);
+    max-width: 580px;
+    margin: 0 auto;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    border-radius: 8px;
+    background: #f9f6eff5;
+  }
+  .conversation-section[data-starters-open] > .suggestions button { flex: none; }
+  .stage:has(.conversation-start) .character-name { bottom: 193px; }
+  .stage .dialogue-bubble:has(.conversation-start) { padding-block: 8px; }
+  .stage .dialogue-bubble:has(.conversation-start) .dialogue-meta { margin-bottom: 3px; }
+  .room[data-chat-viewport="compact"] .stage:has(.conversation-start) .portrait-window {
+    left: 0;
+    width: 36%;
+    height: max(100%, 270px);
+  }
+  .room[data-chat-viewport="compact"] .dialogue-bubble:has(.conversation-start) {
+    top: 54px;
+    bottom: auto;
+    left: 36%;
+    right: 8px;
+    max-height: calc(100% - 62px);
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble:has(.conversation-start) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble:has(.conversation-start) p {
+    min-height: 0;
+    overflow: auto;
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .conversation-start {
+    flex: none;
+    max-width: 100%;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .conversation-start { margin-top: 5px; }
+}
+@media (min-width: 741px) and (max-width: 960px) and (pointer: coarse) and (orientation: landscape) {
+  .room { --entry-header-space: 125px; }
+}

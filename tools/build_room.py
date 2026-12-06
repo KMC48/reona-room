@@ -8,6 +8,8 @@ import re
 from memory_layout import COLLECTIONS, apply_memory_layout
 from photo_pose import photo_pose
 from support_dialogue import install as install_support_dialogue
+from personal_conversation import install as install_personal_conversation
+from conversation_entry import install as install_conversation_entry
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -105,11 +107,13 @@ def attribution(js, html):
     # Replace these elements by ID/class so a rebuild also updates previously generated HTML.
     for element, content, closing in [
         ('<p class="connection-note">', escape(source_note) + '<br/>' + escape(voice_note), '</p>'),
-        ('<h1 id="emotion-heading">', escape(EXPRESSION_HEADING), '</h1>'),
     ]:
         html, count = re.subn(re.escape(element) + r'.*?' + re.escape(closing),
                               lambda _: element + content + closing, html, flags=re.S)
         assert count == 1
+    html, count = re.subn(r'(<h[12] id="emotion-heading">).*?(</h[12]>)',
+                          lambda m: m[1] + escape(EXPRESSION_HEADING) + m[2], html)
+    assert count == 1
     return js, html
 
 
@@ -136,9 +140,11 @@ def build():
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     expressions = json.loads((DATA / "expression-dialogue.json").read_bytes())
     support = json.loads((DATA / "support-lines.json").read_bytes())
+    memory_lines = json.loads((DATA / "memory-lines.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
     dialogue = sub_once(dialogue, "EXPRESSION_LINES", json.dumps(expressions, **COMPACT))
     dialogue += "\n" + sub_once((DATA / "support-dialogue.js").read_text("utf8"), "SUPPORT_LINES", json.dumps(support, **COMPACT))
+    dialogue += "\n" + sub_once((DATA / "personal-memory.js").read_text("utf8"), "MEMORY_LINES", json.dumps(memory_lines, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
     dialogue = sub_once(dialogue, "CHEKI_LABEL", json.dumps(CHEKI_LABEL, **COMPACT))
     cheki = json.loads((DATA / "cheki-lines.json").read_bytes())
@@ -184,12 +190,15 @@ def build():
       else X.current.scrollIntoView({block:"nearest",behavior:"smooth"});
     }''')
     js = photo_pose(js, sub_once)
+    js, html = install_personal_conversation(js, html, memory_lines, sub_once)
+    js, html = install_conversation_entry(js, html, sub_once)
     required = {line["text"] for line in video + cheki}
+    required.update(memory_lines.values())
     required.update(text for topic in topics for text in topic["lines"])
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css"])
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

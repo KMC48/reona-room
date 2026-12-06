@@ -6,6 +6,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
+from check_personal_conversation import personal_conversation
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION_HEADING = "特典会でもらった言葉"
@@ -21,10 +22,17 @@ def choose(page, key):
         page.locator(f'.outfit-switch input[value="{key}"]').check()
 
 
+def open_expressions(page):
+    panel = page.locator("details.emotion-section")
+    if not panel.evaluate("el => el.open"):
+        panel.locator("summary").click()
+
+
 def wardrobes(page):
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
     avatar = page.locator(".character-canvas")
     for key, item in outfits.items():
+        open_expressions(page)
         choose(page, key)
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
         page.locator(".emotion-grid button").filter(has_text="手を振る").click()
@@ -36,6 +44,7 @@ def wardrobes(page):
 
 
 def maid_ruffle(page):
+    open_expressions(page)
     choose(page, "maid")
     avatar = page.locator(".character-canvas")
     expect(avatar).to_have_attribute("aria-label", re.compile("メイド服"), timeout=35000)
@@ -51,6 +60,7 @@ def maid_ruffle(page):
 
 
 def outfit_poses(page):
+    open_expressions(page)
     page.locator(".portrait-window[aria-busy='false']").wait_for(timeout=35000)
     # Looking at the body canvas catches a changed face on the wrong arm pose.
     page.evaluate("""() => {
@@ -111,7 +121,9 @@ def room_labels(page):
     for label in (QUOTE_LABEL, CHEKI_LABEL):
         expect(section.get_by_role("button", name=label, exact=True)).to_be_visible()
         expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
-    expect(page.locator(".memory-section + .conversation-section h2")).to_have_text("ひとこと会話")
+    expect(page.locator(".control-panel > .conversation-section:first-child #conversation-heading")).to_have_text("ひとこと会話")
+    expect(page.locator(".conversation-section + .memory-section #memory-heading")).to_have_text(COLLECTION_HEADING)
+    expect(page.get_by_role("button", name="れおなに話しかける", exact=True)).to_be_visible()
     expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
     expect(page.locator(".control-panel > :last-child").get_by_role("button", name="特典会モード")).to_be_visible()
     expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
@@ -140,6 +152,7 @@ def originals(page):
 
 
 def personal_expressions(page):
+    open_expressions(page)
     expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
     labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う", "angry":"むくれる",
               "wave":"手を振る", "cry":"うるうる", "stageSmile":"ステージ笑顔"}
@@ -361,6 +374,7 @@ def quotations(page):
 
 
 def voice(page):
+    open_expressions(page)
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
     daily = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
@@ -370,6 +384,7 @@ def voice(page):
     support = json.loads((ROOT / "room/support-lines.json").read_bytes())
     for collection in (expressions, support):
         texts.extend(text for group in collection.values() for text in group)
+    texts.extend(json.loads((ROOT / "room/memory-lines.json").read_bytes()).values())
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
     rows = [bank[text] for text in texts]
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
@@ -555,11 +570,11 @@ def mobile_conversation(browser, url):
         else:
             page.set_viewport_size({"width": width, "height": height})
         expect(field).to_have_value("続き")
-        chip = page.locator(".suggestions button").filter(has_text="お腹すいた")
+        chip = page.locator(".suggestions button").filter(has_text="今日はちょっと聞いて")
         chip.tap()
-        expect(page.locator(".dialogue-bubble p")).to_contain_text("北極")
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("聞")
         expect(field).to_have_value("")
-        expect(page.locator(".chat-history .assistant").last).to_contain_text("北極")
+        expect(page.locator(".chat-history .assistant").last).to_contain_text("聞")
         assert page.locator(".stage").bounding_box()["y"] >= -1
         context.close()
         print(f"Mobile conversation {width}x{height} / keyboard {keyboard_height} PASS", flush=True)
@@ -570,13 +585,15 @@ def main():
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls}
-    parser.add_argument("unit", choices=[*checks, "mobile-chat", "all"])
+    parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
+        if args.unit in {"personal", "all"}:
+            personal_conversation(browser, url)
         if args.unit in {"mobile-chat", "all"}:
             mobile_conversation(browser, url)
-        if args.unit == "mobile-chat":
+        if args.unit in {"mobile-chat", "personal"}:
             browser.close()
             return
         if args.unit == "all":
