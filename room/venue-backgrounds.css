@@ -94,8 +94,35 @@
   align-self: center;
 }
 
-@media (orientation: portrait) {
-  .stage[data-room-scene="christmas-live"] { background-position-x: 55%; }
+.stage[data-room-scene="christmas-live"] {
+  background-position: var(--christmas-x, 55%) var(--christmas-y, 65%);
+}
+
+.stage[data-christmas-edge]::before {
+  display: block;
+  inset: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background-image: inherit;
+  background-size: var(--christmas-edge-size);
+  background-repeat: no-repeat;
+}
+.stage[data-christmas-edge="right"]::before {
+  left: auto;
+  width: var(--christmas-gap);
+  background-position: right var(--christmas-y);
+  transform: scaleX(-1);
+}
+.stage[data-christmas-edge="top"]::before,
+.stage[data-christmas-edge="bottom"]::before {
+  height: var(--christmas-gap);
+  background-position: var(--christmas-x) top;
+  transform: scaleY(-1);
+}
+.stage[data-christmas-edge="bottom"]::before {
+  top: auto;
+  background-position-y: bottom;
 }
 
 /* Keep the background list scrollable inside the stage on short mobile screens. */
