@@ -82,3 +82,23 @@
 .room-scene-swatch[data-sample="tif"] {
   background-position: center 58%;
 }
+
+.stage[data-room-scene="christmas-live"],
+.room-scene-swatch[data-sample="christmas-live"] {
+  --room-scene-image: url("../../../backgrounds/christmas-live.webp");
+  background-position: 54% 28%;
+}
+
+.room-scene-swatch[data-sample="christmas-live"] + .room-scene-label {
+  max-inline-size: 5.8em;
+  align-self: center;
+}
+
+@media (max-width: 740px) and (orientation: portrait) {
+  .stage[data-room-scene="christmas-live"] { background-position-x: 38%; }
+}
+
+/* Keep the background list scrollable inside the stage on short mobile screens. */
+.room[data-chat-viewport="short"] .stage-top .room-display-popup {
+  max-height: min(calc(100dvh - 82px), calc(var(--entry-stage-height, var(--chat-stage-space)) - 70px));
+}

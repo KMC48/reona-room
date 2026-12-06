@@ -87,8 +87,10 @@ def wardrobe(script, html):
 def venue_backgrounds(js):
     framing = (DATA / "budokan-framing.js").read_text("utf8")
     js = sub_once(js, 'const roomBackgroundOptions =', framing + '\nconst roomBackgroundOptions =')
-    js = sub_once(js, '["rena", "ライブハウスの舞台裏"]];',
-                  '["rena", "ライブハウスの舞台裏"], ["tower-records", "タワレコ"], ["budokan", "武道館"], ["tif", "TIF"]];')
+    js = sub_once(js, '["default", "標準"],',
+                  '["default", "標準"], ["tower-records", "タワレコ"], ["tif", "TIF"], '
+                  '["budokan", "武道館"], ["christmas-live", "クリスマスライブ"],')
+    js = sub_once(js, 'children:"背景設定"', 'children:"背景選択"')
     js = sub_once(js, 'function chooseRoomScene(id)', '''const [towerLight, setTowerLight] = (0,n.useState)("blue");
 (0,n.useLayoutEffect)(() => {
   if (roomScene === "budokan") return frameBudokan(roomNode.current.querySelector(".stage"));
