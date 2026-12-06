@@ -1,10 +1,7 @@
 // The two plates contain the same photographed plaque at these source coordinates.
 function frameBudokan(stage) {
-  const wardrobe = stage.querySelector(".outfit-switch");
-  const settings = stage.querySelector(".room-display-trigger");
   const portrait = stage.querySelector(".portrait-window");
   const controls = stage.querySelectorAll(".stage-top > fieldset, .room-display-trigger, .stage-top > button");
-  const toolbar = stage.querySelector(".stage-top");
 
   function update() {
     const width = stage.clientWidth, height = stage.clientHeight;
@@ -25,40 +22,29 @@ function frameBudokan(stage) {
     const headRadius = Math.min(rect.width * .115, rect.height * .10);
     const head = [headX - headRadius, headX + headRadius];
     const preferred = width * .36;
-    const minCenter = width - (plate.width - plate.center) * scale;
-    const maxCenter = plate.center * scale;
-
-    // Choose the nearest clear gap that keeps the whole photo behind the stage.
-    function place(relocated) {
-      const occupied = rect.top - stageTop + 24 > top + 77 * scale ? [] : [head];
-      for (const el of controls) {
-        if (relocated.includes(el) || !el.offsetWidth || getComputedStyle(el).visibility === "hidden") continue;
-        const bounds = el.getBoundingClientRect();
-        occupied.push([bounds.left - origin, bounds.right - origin]);
-      }
-      occupied.sort((a, b) => a[0] - b[0]);
-      let left = 0, best = null;
-      for (const [start, end] of [...occupied, [width, width]]) {
-        const lo = Math.max(left + halfPlaque + gap, minCenter);
-        const hi = Math.min(start - halfPlaque - gap, maxCenter);
-        if (lo <= hi) {
-          const candidate = Math.min(hi, Math.max(lo, preferred));
-          if (best === null || Math.abs(candidate - preferred) < Math.abs(best - preferred)) best = candidate;
-        }
-        left = Math.max(left, end);
-      }
-      return best;
+    const minCenter = Math.max(halfPlaque + gap, width - (plate.width - plate.center) * scale);
+    const maxCenter = Math.min(width - halfPlaque - gap, plate.center * scale);
+    const occupied = rect.top - stageTop + 24 > top + 77 * scale ? [] : [head];
+    for (const el of controls) {
+      if (!el.offsetWidth || getComputedStyle(el).visibility === "hidden") continue;
+      const bounds = el.getBoundingClientRect();
+      if (bounds.top - stageTop < top + 77 * scale) occupied.push([bounds.left - origin, bounds.right - origin]);
     }
 
-    let center = Math.max(minCenter, Math.min(maxCenter, preferred));
+    // Pan only the photograph. Try the preferred crop and the edges of the
+    // fixed controls, including narrow gaps where the plaque is partly visible.
+    const candidates = [preferred, ...occupied.flatMap(([left, right]) =>
+      [left - halfPlaque - gap, right + halfPlaque + gap])];
+    let center = preferred;
     let bestCost = Infinity;
-    // Prefer open space, but allow controls to sit below the plaque when
-    // keeping the controls in a single row would push the banner offscreen.
-    for (const relocated of [[], [settings], [wardrobe], [settings, wardrobe]]) {
-      const candidate = place(relocated);
-      if (candidate === null) continue;
+    for (const x of candidates) {
+      const candidate = Math.max(minCenter, Math.min(maxCenter, x));
+      let overlap = 0;
+      for (const [left, right] of occupied) {
+        overlap += Math.max(0, Math.min(candidate + halfPlaque, right) - Math.max(candidate - halfPlaque, left));
+      }
       const clipping = Math.max(0, 296 * scale - candidate, candidate + 306 * scale - width);
-      const cost = Math.abs(candidate - preferred) + clipping + relocated.length * Math.min(48, width * .085);
+      const cost = 5 * overlap + Math.abs(candidate - preferred) + clipping;
       if (cost < bestCost) {
         center = candidate;
         bestCost = cost;
@@ -68,13 +54,6 @@ function frameBudokan(stage) {
     stage.style.setProperty("--budokan-size", photoWidth + "px");
     stage.style.setProperty("--budokan-x", (center - plate.center * scale) + "px");
     stage.style.setProperty("--budokan-y", (top - plate.top * scale) + "px");
-    for (const [element, name] of [[settings, "settings"], [wardrobe, "wardrobe"]]) {
-      const naturalTop = element.offsetTop + toolbar.offsetTop;
-      const bounds = element.getBoundingClientRect();
-      const covered = bounds.left - origin < center + halfPlaque && bounds.right - origin > center - halfPlaque;
-      const offset = covered ? Math.max(0, top + 77 * scale + 2 - naturalTop) : 0;
-      stage.style.setProperty("--budokan-" + name + "-offset", offset + "px");
-    }
   }
 
   update();
@@ -83,6 +62,6 @@ function frameBudokan(stage) {
   return () => {
     observer.disconnect();
     stage.removeAttribute("data-wide-budokan");
-    for (const key of ["size", "x", "y", "wardrobe-offset", "settings-offset"]) stage.style.removeProperty("--budokan-" + key);
+    for (const key of ["size", "x", "y"]) stage.style.removeProperty("--budokan-" + key);
   };
 }

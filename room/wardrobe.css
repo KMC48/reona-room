@@ -1,14 +1,21 @@
+.stage-top .outfit-switch {
+  background-color: rgb(255 252 246 / 85%);
+}
+.stage-top .room-display-trigger {
+  background-color: rgb(255 253 246 / 85%);
+}
 .outfit-switch select {
   display: none;
   border: 0;
   border-radius: 20px;
   min-height: 36px;
   padding: 0 7px;
-  background-color: #fffcf6;
+  background-color: transparent;
   color: #593e45;
   font: inherit;
   font-size: 13px;
 }
+.outfit-switch option { color: #593e45; background-color: #fffcf6; }
 .fabric-sailor { background: linear-gradient(130deg,#263451 47%,#f8f6ed 47% 62%,#a73246 62%); }
 .fabric-maid { background: linear-gradient(130deg,#b73c51 49%,#fff9f0 49% 78%,#e4999c 78%); }
 .dialogue-meta > span:first-child {

@@ -24,18 +24,6 @@
   --room-scene-image: url("../../../backgrounds/budokan-wide.webp");
 }
 
-.stage[data-room-scene="budokan"] .outfit-switch {
-  translate: 0 var(--budokan-wardrobe-offset, 0px);
-}
-
-.stage[data-room-scene="budokan"] .room-display-trigger {
-  translate: 0 var(--budokan-settings-offset, 0px);
-}
-
-.stage[data-room-scene="budokan"] .room-display-popup {
-  top: calc(100% + 6px + var(--budokan-settings-offset, 0px));
-}
-
 @media (orientation: landscape) and (max-height: 540px) {
   .room[data-chat-viewport="short"] .stage[data-room-scene="budokan"] .dialogue-bubble {
     left: 62%;

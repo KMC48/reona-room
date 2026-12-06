@@ -487,6 +487,8 @@ def room_controls(page):
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
+    wardrobe = page.locator(".stage-top .outfit-switch")
+    default_toolbar = (wardrobe.bounding_box(), settings.bounding_box())
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
@@ -501,6 +503,7 @@ def room_controls(page):
         expect(page.locator('.room-scene-swatch[data-sample="tower-records"]')).to_have_css("background-image", image)
     page.get_by_role("radio", name="武道館", exact=True).check()
     assert portrait.bounding_box() == default_frame
+    assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan(?:-wide)?\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
     tower.check()
