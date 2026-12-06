@@ -16,43 +16,27 @@
 }
 
 .stage[data-room-scene="budokan"] {
-  --budokan-image-width: max(100%, min(192%, 980px));
-  background-size: var(--budokan-image-width) auto;
-  background-position: center top;
+  background-size: var(--budokan-size, cover);
+  background-position: var(--budokan-x, center) var(--budokan-y, top);
 }
 
-/* The photographed banner ends at y=355 in the 1254px-wide plate.
-   Percentage top margins use the same stage width as background-size. */
-.room:not([data-chat-viewport="short"], [data-chat-viewport="compact"])
-  .stage[data-room-scene="budokan"] .portrait-window {
-  margin-top: max(0px, calc(var(--budokan-image-width) * .2831 - 14px));
+.stage[data-room-scene="budokan"][data-wide-budokan] {
+  --room-scene-image: url("../../../backgrounds/budokan-wide.webp");
 }
 
-@media (max-width: 740px) {
-  .room:not(.room-focus, [data-chat-viewport="short"], [data-chat-viewport="compact"])
-    .stage[data-room-scene="budokan"] .portrait-window {
-    margin-top: max(0px, calc(var(--budokan-image-width) * .2831 - 60px));
-  }
+.stage[data-room-scene="budokan"] .outfit-switch {
+  translate: 0 var(--budokan-wardrobe-offset, 0px);
+}
+
+.stage[data-room-scene="budokan"] .room-display-trigger {
+  translate: 0 var(--budokan-settings-offset, 0px);
+}
+
+.stage[data-room-scene="budokan"] .room-display-popup {
+  top: calc(100% + 6px + var(--budokan-settings-offset, 0px));
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
-  .stage[data-room-scene="budokan"] {
-    --room-scene-image: url("../../../backgrounds/budokan-wide.webp");
-    background-size: 195% auto;
-    background-position: calc(50% - 26vw) -2.5vw;
-  }
-
-  .room:not([data-chat-viewport="short"], [data-chat-viewport="compact"])
-    .stage[data-room-scene="budokan"] .portrait-window {
-    margin-top: 0;
-  }
-
-  /* With the short chat layout the performer is already at the left.
-     Keep the signs between her and the reply. */
-  .room[data-chat-viewport="short"] .stage[data-room-scene="budokan"] {
-    background-size: 140% auto;
-    background-position: calc(50% - 2vw) top;
-  }
   .room[data-chat-viewport="short"] .stage[data-room-scene="budokan"] .dialogue-bubble {
     left: 62%;
   }
