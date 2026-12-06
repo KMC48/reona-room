@@ -84,6 +84,30 @@ def wardrobe(script, html):
     return script, html
 
 
+def venue_backgrounds(js):
+    js = sub_once(js, '["rena", "ライブハウスの舞台裏"]];',
+                  '["rena", "ライブハウスの舞台裏"], ["tower-records", "タワレコ"], ["budokan", "武道館"]];')
+    js = sub_once(js, 'function chooseRoomScene(id)', '''const [towerLight, setTowerLight] = (0,n.useState)("blue");
+
+function chooseRoomScene(id)''')
+    js = sub_once(js, '"data-room-scene":roomScene===', '"data-lighting":roomScene==="tower-records"?towerLight:undefined,"data-room-scene":roomScene===')
+    js = sub_once(js, '"data-sample":id,', '"data-sample":id,"data-lighting":id==="tower-records"?towerLight:undefined,')
+    anchor = '(0,r.jsxs)("label",{children:[(0,r.jsx)("input",{type:"checkbox",checked:railVisible,'
+    return sub_once(js, anchor, '''roomScene === "tower-records" && (0,r.jsxs)("fieldset", {
+      className: "tower-lighting",
+      children: [
+        (0,r.jsx)("legend", {children: "タワレコの照明"}),
+        ...[["blue", "青照明"], ["warm", "暖色照明"]].map(([id, label]) =>
+          (0,r.jsxs)("label", {children: [
+            (0,r.jsx)("input", {type: "radio", name: "tower-light", value: id,
+              checked: towerLight === id, onChange: () => setTowerLight(id)}),
+            label
+          ]}, id))
+      ]
+    }),
+    ''' + anchor)
+
+
 def attribution(js, html):
     changes = [
         ('const autoStageSmile =', 'const [activeQuote,setActiveQuote]=(0,n.useState)(null);\nconst autoStageSmile ='),
@@ -139,6 +163,7 @@ def build():
     previous_css, = set(re.findall(r'/css/([0-9a-f]{16}\.css)', html))
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
     js, html = wardrobe(js, html)
+    js = venue_backgrounds(js)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     expressions = json.loads((DATA / "expression-dialogue.json").read_bytes())
     support = json.loads((DATA / "support-lines.json").read_bytes())
@@ -202,7 +227,7 @@ def build():
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css"])
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

@@ -1,0 +1,56 @@
+.stage[data-room-scene="tower-records"],
+.room-scene-swatch[data-sample="tower-records"] {
+  --room-scene-image: url("../../../backgrounds/tower-blue.webp");
+}
+
+.stage[data-room-scene="tower-records"][data-lighting="warm"],
+.room-scene-swatch[data-sample="tower-records"][data-lighting="warm"] {
+  --room-scene-image: url("../../../backgrounds/tower-warm.webp");
+}
+
+.stage[data-room-scene="budokan"],
+.room-scene-swatch[data-sample="budokan"] {
+  --room-scene-image: url("../../../backgrounds/budokan.webp");
+}
+
+/* Frame the location signs beside the performer. Short keyboard layouts have
+   their own face placement alongside the reply. */
+.room:not([data-chat-viewport="short"]):not([data-chat-viewport="compact"])
+  .stage:is([data-room-scene="budokan"], [data-room-scene="tower-records"]) .portrait-window {
+  translate: 16% 0;
+}
+
+.stage[data-room-scene="budokan"] {
+  background-position: 59% center;
+}
+
+.stage[data-room-scene="tower-records"] {
+  background-position: 84% center;
+}
+
+.room-scene-swatch[data-sample="budokan"] {
+  background-position: center 70%;
+}
+
+.room-display-popup .tower-lighting {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tower-lighting legend {
+  color: #594638;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.room-display-popup .tower-lighting label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  cursor: pointer;
+}
