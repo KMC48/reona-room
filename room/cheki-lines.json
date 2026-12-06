@@ -1,0 +1,564 @@
+[
+  {
+    "id": "cheki-34",
+    "source": "C34",
+    "text": "早くバーチャルれおなつくって！",
+    "scene": "バーチャルれおなへのリクエスト",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-22",
+    "source": "C22",
+    "text": "ずーっと私だけ（グループ内）みててくれてありがとね!!",
+    "scene": "ずっと見てくれたお礼",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-30",
+    "source": "C30",
+    "text": "いっつも変なことして笑わしてくれて、ありがと♥",
+    "scene": "いつも笑わせてくれる人へ",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-01",
+    "source": "C01",
+    "text": "ちゃんとかってきてくれたやん。えらい♡",
+    "scene": "約束の品に、えらいのひと言",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-02",
+    "source": "C02",
+    "text": "なんか忙しそうで、スケジュール合わんねぇ…（><）",
+    "scene": "なかなか時間が合わない日",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-03",
+    "source": "C03",
+    "text": "あつくてへばってしまうね〜",
+    "scene": "暑さにへばった夏の日",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-04",
+    "source": "C04",
+    "text": "っしゃー!! 私の方がぶす〜!!!",
+    "scene": "ツアーファイナルの変顔対決",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-05",
+    "source": "C05",
+    "text": "なんか男らしくなったね!!",
+    "scene": "雰囲気が変わったね",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-06",
+    "source": "C06",
+    "text": "最近パスつけて物販来んねー（笑）",
+    "scene": "物販のパスの話",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-07",
+    "source": "C07",
+    "text": "おめでと♡ 誕生日おいわいできてよかったよ〜♡",
+    "scene": "誕生日をお祝いできた日",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-08",
+    "source": "C08",
+    "text": "ドスコイ!!とか言ったけど…会社名か!?",
+    "scene": "「ドスコイ」のひと言から",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-09",
+    "source": "C09",
+    "text": "めっちゃいつか会えそうじゃん!!!",
+    "scene": "またどこかで会えそうな予感",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-10",
+    "source": "C10",
+    "text": "ワンチャン今日もパスで入れそうwww",
+    "scene": "今日もパスで入れそう？",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-11",
+    "source": "C11",
+    "text": "このポーズ、ユリヤンレトリーバー!!（笑）",
+    "scene": "おそろいのポーズ",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-12",
+    "source": "C12",
+    "text": "いろいろとおえらい方なんだね…!!!",
+    "scene": "意外な一面を知って",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-13",
+    "source": "C13",
+    "text": "本当にだれか分からんクオリティw",
+    "scene": "仮装の完成度にびっくり",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-14",
+    "source": "C14",
+    "text": "私の論文、たのしみすぎる!!",
+    "scene": "れおなについての論文",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-15",
+    "source": "C15",
+    "text": "名古屋までうれしすぎるのに、この表情…",
+    "scene": "名古屋まで会いに来てくれた日",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-17",
+    "source": "C17",
+    "text": "CD買いながらも、もらってたんやw",
+    "scene": "CDを買った話のつづき",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-18",
+    "source": "C18",
+    "text": "いつもナゾの立ち位置だよねw 話しやすいけどさ!!",
+    "scene": "いつもの立ち位置",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-19",
+    "source": "C19",
+    "text": "アップルウォッチ？ めちゃうらやましい…",
+    "scene": "腕時計に目が留まって",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-20",
+    "source": "C20",
+    "text": "なんのガッツポーズなの（笑）おもろい",
+    "scene": "二人のガッツポーズ",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-21",
+    "source": "C21",
+    "text": "（笑）私、いつもたのしそうすぎるw",
+    "scene": "楽しそうに写った夏の一枚",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-23",
+    "source": "C23",
+    "text": "オールスターズ めちゃきんちょーした…",
+    "scene": "オールスターズの緊張",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-24",
+    "source": "C24",
+    "text": "このTシャツ、しゃべるな！って意味？",
+    "scene": "Tシャツに書かれた言葉",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-25",
+    "source": "C25",
+    "text": "いつもおもしろい動画作ってくれてありがとよ!!",
+    "scene": "面白い動画を作ってくれる人へ",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-26",
+    "source": "C26",
+    "text": "本当仕事できそうな感じ、ズルいw",
+    "scene": "仕事ができそうな雰囲気",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-27",
+    "source": "C27",
+    "text": "早くおしごとで一緒になりたいなあ…",
+    "scene": "いつか仕事で一緒に",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-28",
+    "source": "C28",
+    "text": "動画つくるのうますぎて見習いたいw",
+    "scene": "動画づくりのお手本",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-31",
+    "source": "C31",
+    "text": "チョコたべてね♡",
+    "scene": "名古屋でチョコのひと言",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-32",
+    "source": "C32",
+    "text": "そのまがおぐあい！！（笑）",
+    "scene": "チェキに写った真顔",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-35",
+    "source": "C35",
+    "text": "めっちゃ上手だったー!!",
+    "scene": "オフ会での「上手だった」",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-36",
+    "source": "C36",
+    "text": "私の可愛さ分析した？w",
+    "scene": "可愛さの分析、できた？",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-38",
+    "source": "C38",
+    "text": "わたしめっちゃ悪いかおｗ",
+    "scene": "「悪いかお」で写った一枚",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-39",
+    "source": "C39",
+    "text": "私の前説どうだった？",
+    "scene": "前説の感想を聞いて",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-40",
+    "source": "C40",
+    "text": "今年は私の夏になったー？",
+    "scene": "今年の夏を振り返って",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-41",
+    "source": "C41",
+    "text": "怖い話はすごくキライ！",
+    "scene": "怖い話は苦手",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-42",
+    "source": "C42",
+    "text": "お金はらって来たwww",
+    "scene": "チケットを買って会いに来た日",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-43",
+    "source": "C43",
+    "text": "一緒におしごとしたいな！",
+    "scene": "四周年に想像した、一緒のお仕事",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-44",
+    "source": "C44",
+    "text": "HAPPY BIRTH DAY〜！ 当日にあえてうれちい♡",
+    "scene": "誕生日当日に会えて",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-45",
+    "source": "C45",
+    "text": "私のうで？ なんでスキなのwww",
+    "scene": "「うでが好き」って？",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-46",
+    "source": "C46",
+    "text": "あの人と話、合いそう（笑）",
+    "scene": "話が合いそうな人のこと",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-47",
+    "source": "C47",
+    "text": "体こわしすぎ！ 大事にしてっ！",
+    "scene": "体を大事にしてほしい日",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-48",
+    "source": "C48",
+    "text": "頭がいい人の方がスキ！",
+    "scene": "好きなタイプの話",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-49",
+    "source": "C49",
+    "text": "お金はらって来てエライぞっ!!",
+    "scene": "会いに来てくれたごほうび",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-50",
+    "source": "C50",
+    "text": "肉離れまでして…よくがんばってくれたね!! 泣",
+    "scene": "けがをしても頑張った姿に",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-51",
+    "source": "C51",
+    "text": "ぐれんげうたうのムズいけど、たのしかった♡",
+    "scene": "歌合戦で歌った曲",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-52",
+    "source": "C52",
+    "text": "このピッタマスク 私らも愛用!!",
+    "scene": "同じマスクを愛用",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-53",
+    "source": "C53",
+    "text": "きいろはあんまりにあわない…",
+    "scene": "黄色の衣装にひと言",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-54",
+    "source": "C54",
+    "text": "フードかぶり珍しいスタイル",
+    "scene": "めずらしいフード姿",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-55",
+    "source": "C55",
+    "text": "まさか過去問もってくるとはw",
+    "scene": "持ってきた過去問にびっくり",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-56",
+    "source": "C56",
+    "text": "アベノマスクつけても小顔!!",
+    "scene": "マスクをつけた顔の大きさ",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-57",
+    "source": "C57",
+    "text": "メンバー生誕 全通めざそー！",
+    "scene": "メンバーの生誕祭を全部回ろう",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-58",
+    "source": "C58",
+    "text": "今年なぜか日焼けしちゃった…",
+    "scene": "五周年、日焼けの話",
+    "emotion": "wave"
+  },
+  {
+    "id": "cheki-59",
+    "source": "C59",
+    "text": "なんかこの写真、おめめぱっちし（笑）",
+    "scene": "写真の中のぱっちりした目",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-60",
+    "source": "C60",
+    "text": "新年のライブは毎年きてね！",
+    "scene": "毎年会いたい、新年のライブ",
+    "emotion": "neutral",
+    "lean": -1
+  },
+  {
+    "id": "cheki-61",
+    "source": "C61",
+    "text": "本当に1番か〜?! だとしたらうれしい♡",
+    "scene": "本当に一番？",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-62",
+    "source": "C62",
+    "text": "こまちもりあがりをしたよ!! うける!!",
+    "scene": "並んでダブルピース",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-63",
+    "source": "C63",
+    "text": "生誕全通?! えらいね うれしいよ!!♡",
+    "scene": "生誕祭を全部回ったの？",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-64",
+    "source": "C64",
+    "text": "そんな顔してないw ふつうにびっくり顔！w",
+    "scene": "変顔のつもりがびっくり顔に",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-65",
+    "source": "C65",
+    "text": "生誕は全員分ちゃんときてよ？♡",
+    "scene": "みんなの生誕祭で会う約束",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-66",
+    "source": "C66",
+    "text": "けいおんはやっぱ神だよね〜♡",
+    "scene": "好きな作品の話",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-67",
+    "source": "C67",
+    "text": "え！ 全部変だよ!!",
+    "scene": "変わったところの話",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-68",
+    "source": "C68",
+    "text": "ゲームとかするのいがい!!",
+    "scene": "ゲームをするって意外！",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-69",
+    "source": "C69",
+    "text": "卒業ってやっぱりさみしいよねー…",
+    "scene": "卒業の話をした日",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-70",
+    "source": "C70",
+    "text": "変なとこ、よさでもあるよ！♡",
+    "scene": "変なところも、いいところ",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-71",
+    "source": "C71",
+    "text": "虫事件なつかしいw 今日はおらんかった",
+    "scene": "なつかしい虫事件",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-72",
+    "source": "C72",
+    "text": "TIFには色んな思い出あるよね〜…",
+    "scene": "TIFでの思い出",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-73",
+    "source": "C73",
+    "text": "（昨日）おたん生日おめでとー！ 幸せな1年にしてね♡",
+    "scene": "一日遅れの誕生日祝い",
+    "emotion": "happy",
+    "lean": -1
+  },
+  {
+    "id": "cheki-74",
+    "source": "C74",
+    "text": "ちゃんとふつうに来ててえらいねぇ♡",
+    "scene": "いつも通り来てくれた日",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-75",
+    "source": "C75",
+    "text": "真実の愛、もっと伝えてください（笑）",
+    "scene": "愛をもっと伝えてほしい日",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-76",
+    "source": "C76",
+    "text": "昔からたーくさんかわいがってくれてありがとう！",
+    "scene": "昔からの応援にありがとう",
+    "emotion": "happy",
+    "lean": 1
+  },
+  {
+    "id": "cheki-77",
+    "source": "C77",
+    "text": "次の道進んでてえらい！",
+    "scene": "次の道へ進む姿に",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-78",
+    "source": "C78",
+    "text": "勉強えらすぎ！合格？しますように！",
+    "scene": "勉強を頑張る人へ",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-79",
+    "source": "C79",
+    "text": "卒業しても応援しててね!!",
+    "scene": "卒業後も応援の約束",
+    "emotion": "happy"
+  },
+  {
+    "id": "cheki-80",
+    "source": "C80",
+    "text": "うーん…健気でがんばりやさんかな",
+    "scene": "どんな人かと考えて",
+    "emotion": "shy"
+  },
+  {
+    "id": "cheki-81",
+    "source": "C81",
+    "text": "6年ってあっというま…ありがとうね、沢山！",
+    "scene": "六年分のありがとう",
+    "emotion": "neutral",
+    "lean": 1
+  },
+  {
+    "id": "cheki-82",
+    "source": "C82",
+    "text": "卒論たのしみにしてるけど…かんたん？",
+    "scene": "卒論を楽しみにして",
+    "emotion": "neutral"
+  },
+  {
+    "id": "cheki-83",
+    "source": "C83",
+    "text": "もしもソロイベする時はぜったいきてね♡",
+    "scene": "いつかソロイベントで",
+    "emotion": "happy"
+  }
+]
