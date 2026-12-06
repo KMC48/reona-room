@@ -56,6 +56,16 @@ def wardrobe(script, html):
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
     script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')
+    script = sub_once(script, 'function makeWaveLayer(', (DATA / "maid-wave.js").read_text("utf8") + '\nfunction makeWaveLayer(')
+    script = sub_once(script, 'setTransform(1,slope,0,1,0,offset-slope*(820-x))',
+                      'setTransform(...(arm.ruffleTransform ?? [1,slope,0,1,0,offset-slope*(820-x)]))')
+    script = sub_once(script, 'const edge=arm.edge;', 'const sleeve=arm.ruffleTransform && maidSleeveSampler(original, back.data);\n  const edge=arm.edge;')
+    script = sub_once(script, 'hand.data[i+3]=Math.round(original[i+3]*inside);',
+                      '''if (sleeve) {
+        splitMaidRufflePixel(hand.data, back.data, i, col - cut, sleeve);
+        continue;
+      }
+      hand.data[i+3]=Math.round(original[i+3]*inside);''')
     select_js = '(0,r.jsx)("select",{"aria-label":"れおなの衣装",value:C??"uniform",onChange:event=>P(event.target.value),children:Object.keys(V).map(key=>(0,r.jsx)("option",{value:key,children:V[key].label},key))}),'
     script = sub_once(script, 'Object.keys(V).map(e=>(0,r.jsxs)("label"', select_js + 'Object.keys(V).map(e=>(0,r.jsxs)("label"')
     return script, html

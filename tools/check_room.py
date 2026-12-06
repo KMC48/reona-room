@@ -35,6 +35,21 @@ def wardrobes(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def maid_ruffle(page):
+    choose(page, "maid")
+    avatar = page.locator(".character-canvas")
+    expect(avatar).to_have_attribute("aria-label", re.compile("メイド服"), timeout=35000)
+    page.evaluate((ROOT / "tools/check_maid_ruffle.js").read_text("utf8"))
+    page.emulate_media(reduced_motion="no-preference")
+    try:
+        page.locator(".emotion-grid button").filter(has_text="手を振る").click()
+        page.wait_for_function("maidRuffleCheck.frames >= 36", timeout=35000)
+        result = page.evaluate("maidRuffleCheck")
+        assert result["worstMean"] < 3, f"Finger gap displaced the white ruffle: {result}"
+    finally:
+        page.emulate_media(reduced_motion="reduce")
+
+
 def send(page, words):
     page.get_by_role("textbox", name="キャラクターへのメッセージ").fill(words)
     page.get_by_role("button", name="メッセージを送る").click()
@@ -352,7 +367,7 @@ def room_controls(page):
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
+    checks = {"wardrobe": wardrobes, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
     parser.add_argument("unit", choices=[*checks, "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
