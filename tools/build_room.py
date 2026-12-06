@@ -2,11 +2,15 @@
 from hashlib import sha256
 from html import escape
 from base64 import b64encode
+from datetime import date
 import json
 from pathlib import Path
 import re
 from memory_layout import COLLECTIONS, apply_memory_layout
 from photo_pose import photo_pose
+from support_dialogue import install as install_support_dialogue
+from personal_conversation import install as install_personal_conversation
+from conversation_entry import install as install_conversation_entry
 from room_ux import room_ux
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,8 +47,10 @@ def wardrobe(script, html):
         labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
         catalogue[key] = {"label": item["label"]}
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
-        for pose, suffix in [("portrait", ""), ("wave", "-wave")]:
-            file = f"wardrobe/{key}{suffix}.webp"
+        paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
+                     "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
+        for pose, filename in paintings.items():
+            file = f"wardrobe/{filename}"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
     selector = '<select aria-label="れおなの衣装">' + ''.join(options) + '</select>'
     fieldset = '<fieldset class="outfit-switch"><legend class="sr-only">れおなの衣装</legend>' + selector + ''.join(labels) + '</fieldset>'
@@ -54,6 +60,12 @@ def wardrobe(script, html):
     end = script.index(',Y="reona-room.outfit"', start)
     profiles = "const outfitRig=Object.fromEntries(Object.entries(" + json.dumps(rigs, **COMPACT) + ").map(([key,{base,...overrides}])=>[key,Object.keys(overrides).length?{...F[base],...overrides}:F[base]]));"
     script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
+    start = script.index('async function W(e){')
+    end = script.index('const roomBackgroundOptions', start)
+    faces, = re.findall(r'"/reona-room/wardrobe/faces\.webp\?v=[a-f0-9]+"', script[start:end])
+    loader = (DATA / "outfit-poses.js").read_text("utf8")
+    script = script[:start] + loader.replace("FACE_ATLAS", faces) + script[end:]
+    script = sub_once(script, 'es=ea?n.wave:n.portrait', 'es=bodyForEmotion(n,ee.emotion)')
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
     script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')
@@ -89,7 +101,7 @@ def attribution(js, html):
     ]
     for before, after in changes:
         js = sub_once(js, before, after)
-    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ほかのセリフは創作です。'
+    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ひとこと会話や表情のセリフは創作です。一部に、特典会の言葉やSNSの投稿からヒントをもらっています。'
     voice_note = '読み上げには合成音声を使用しています。'
     js = sub_once(js, 'セリフは全て創作です。', source_note)
     js = sub_once(js, '参考音声をもとにした合成音声です。', voice_note)
@@ -97,17 +109,20 @@ def attribution(js, html):
     # Replace these elements by ID/class so a rebuild also updates previously generated HTML.
     for element, content, closing in [
         ('<p class="connection-note">', escape(source_note) + '<br/>' + escape(voice_note), '</p>'),
-        ('<h1 id="emotion-heading">', escape(EXPRESSION_HEADING), '</h1>'),
     ]:
         html, count = re.subn(re.escape(element) + r'.*?' + re.escape(closing),
                               lambda _: element + content + closing, html, flags=re.S)
         assert count == 1
+    html, count = re.subn(r'(<h[12] id="emotion-heading">).*?(</h[12]>)',
+                          lambda m: m[1] + escape(EXPRESSION_HEADING) + m[2], html)
+    assert count == 1
     return js, html
 
 
-def voice_bank(js, messages):
+def voice_bank(js, required_texts):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
-    assert all(line["text"] in bank for line in messages), "Missing audio for a message in the collection"
+    missing = required_texts - bank.keys()
+    assert not missing, f"Missing voice recordings: {sorted(missing)}"
     clips = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
@@ -125,12 +140,19 @@ def build():
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
     js, html = wardrobe(js, html)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
+    expressions = json.loads((DATA / "expression-dialogue.json").read_bytes())
+    support = json.loads((DATA / "support-lines.json").read_bytes())
+    memory_lines = json.loads((DATA / "memory-lines.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
+    dialogue = sub_once(dialogue, "EXPRESSION_LINES", json.dumps(expressions, **COMPACT))
+    dialogue += "\n" + sub_once((DATA / "support-dialogue.js").read_text("utf8"), "SUPPORT_LINES", json.dumps(support, **COMPACT))
+    dialogue += "\n" + sub_once((DATA / "personal-memory.js").read_text("utf8"), "MEMORY_LINES", json.dumps(memory_lines, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
     dialogue = sub_once(dialogue, "CHEKI_LABEL", json.dumps(CHEKI_LABEL, **COMPACT))
     cheki = json.loads((DATA / "cheki-lines.json").read_bytes())
     assert cheki and len({line["id"] for line in cheki}) == len(cheki)
     assert len({line["source"] for line in cheki}) == len(cheki)
+    assert all(date.fromisoformat(line["date"]).isoformat() == line["date"] for line in cheki)
     assert all(line["text"].strip() and line["scene"].strip() for line in cheki)
     assert all(line.get("lean", 0) in (-1, 0, 1) for line in cheki)
     assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in cheki)
@@ -156,11 +178,31 @@ def build():
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
     js, html = attribution(js, html)
+    js = install_support_dialogue(js, sub_once)
     js, html = apply_memory_layout(js, html, sub_once)
+    mobile_chat = (DATA / "mobile-chat.js").read_text("utf8")
+    js = sub_once(js, "function careReply(", mobile_chat + "\nfunction careReply(")
+    js = sub_once(js, "const renderChatForm=", """(0,n.useEffect)(() => {
+      if (!N && !visualOnly && !meetOpen) return mountMobileChat(roomNode.current);
+    }, [N, visualOnly, meetOpen]);
+    const renderChatForm=""")
+    js = sub_once(js, 'if(!N&&!visualOnly&&!meetOpen)X.current?.scrollIntoView({block:"nearest",behavior:"smooth"})',
+                  '''if (!N && !visualOnly && !meetOpen && X.current) {
+      const history = X.current.parentElement;
+      if (window.matchMedia(mobileChatScreen).matches) history.scrollTop = history.scrollHeight;
+      else X.current.scrollIntoView({block:"nearest",behavior:"smooth"});
+    }''')
     js = photo_pose(js, sub_once)
+    js, html = install_personal_conversation(js, html, memory_lines, sub_once)
+    js, html = install_conversation_entry(js, html, sub_once)
     js = room_ux(js, sub_once)
-    js = voice_bank(js, video + cheki)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "room-ux.css"])
+    required = {line["text"] for line in video + cheki}
+    required.update(memory_lines.values())
+    required.update(text for topic in topics for text in topic["lines"])
+    for collection in (expressions, support):
+        required.update(text for group in collection.values() for text in group)
+    js = voice_bank(js, required)
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

@@ -37,11 +37,6 @@ def room_ux(js, sub_once):
         # Keep the field focused while the send button is tapped, so the layout does not move under the finger.
         ('className:"send-button","aria-label":"メッセージを送る",',
          'className:"send-button","aria-label":"メッセージを送る",onMouseDown:expanded?event=>event.preventDefault():undefined,'),
-        # Collection buttons are not the visitor's words: keep them out of the log and keep any draft.
-        ('function W(e=L,meetVoice){let t;if(!(e=e.trim().slice(0,600)))return;A(!1);if(meetVoice===undefined)k("");'
-         'O(t=>[...t.slice(-14),{role:"user",content:e}]);',
-         'function W(e=L,meetVoice,fromMenu=false){let t;if(!(e=e.trim().slice(0,600)))return;A(!1);if(meetVoice===undefined&&!fromMenu)k("");'
-         'fromMenu||O(t=>[...t.slice(-14),{role:"user",content:e}]);'),
         # Opening the meet-and-greet from a scrolled page brings her face into view above the dialog.
         ("function changeMeetOpen(open) {\n  setMeetOpen(open);\n  if (open) {",
          "function changeMeetOpen(open) {\n  setMeetOpen(open);\n  if (open) {\n"

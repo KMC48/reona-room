@@ -22,21 +22,28 @@ def memory_section():
         f'(0,r.jsx)("h2",{{id:"memory-heading",children:"{HEADING}"}}),'
         f'(0,r.jsx)("p",{{className:"memory-guide",children:"{GUIDE}"}}),'
         '(0,r.jsx)("div",{className:"memory-choices",children:' + choices + '.map(([icon,label])=>'
-        '(0,r.jsxs)("button",{type:"button",onClick:()=>W(label,undefined,true),children:['
+        '(0,r.jsxs)("button",{type:"button",onClick:()=>W(label,undefined,false),children:['
         '(0,r.jsx)("i",{className:"memory-icon "+icon,"aria-hidden":true}),label]},icon))}),'
         'activeQuote&&(0,r.jsxs)("div",{className:"memory-reading",children:['
         '(0,r.jsx)("small",{children:quoteCaption(activeQuote)}),(0,r.jsx)("p",{children:activeQuote.text}),'
         'activeQuote.kind==="cheki"&&(0,r.jsxs)("label",{className:"cheki-picker",children:['
         '(0,r.jsx)("span",{children:"チェキを選ぶ"}),'
-        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>W("チェキ "+event.target.value,undefined,true),'
-        'children:chekiByNumber.map(card=>(0,r.jsx)("option",{value:card.source,'
-        'children:card.source+"　"+card.scene},card.source))})]})]})]})'
+        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>{'
+        'const choice=event.currentTarget.selectedOptions[0];W("チェキ "+choice.value,undefined,"チェキ · "+choice.label)},'
+        'children:chekiByDate.map(card=>(0,r.jsx)("option",{value:card.source,'
+        'children:card.dateLabel+"　"+card.scene},card.source))})]})]})]})'
     )
     return js, html
 
 
 def apply_memory_layout(js, html, replace_once):
     menu_js, menu_html = memory_section()
+    # Route on the unique card key while showing the selected date and scene in history.
+    # historyLabel false: a collection button, which logs nothing for the visitor and keeps their draft.
+    js = replace_once(js, 'function W(e=L,meetVoice){', 'function W(e=L,meetVoice,historyLabel){')
+    js = replace_once(js, 'if(meetVoice===undefined)k("");', 'if(meetVoice===undefined&&historyLabel===undefined)k("");')
+    js = replace_once(js, 'O(t=>[...t.slice(-14),{role:"user",content:e}]);',
+                      'historyLabel===false||O(t=>[...t.slice(-14),{role:"user",content:historyLabel??e}]);')
     conversation = '(0,r.jsxs)("section",{className:"conversation-section"'
     js = replace_once(js, conversation, menu_js + "," + conversation)
 

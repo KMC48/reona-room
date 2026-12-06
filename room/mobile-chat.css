@@ -1,0 +1,79 @@
+@media (max-width: 740px), (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
+  .room:not(.room-focus, .room-meeting) {
+    --chat-stage-space: calc(var(--chat-visible-height, 100dvh) - 78px - env(safe-area-inset-bottom));
+    --chat-keyboard-inset: max(0px, 100% - var(--chat-visible-bottom, 100%));
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .room:not(.room-focus, .room-meeting)::after {
+    content: "";
+    position: fixed;
+    z-index: 17;
+    pointer-events: none;
+    inset: auto 0 var(--chat-keyboard-inset);
+    height: calc(68px + max(6px, env(safe-area-inset-bottom)));
+    background: linear-gradient(transparent, #f9f6ef 12px);
+  }
+  .room:not(.room-focus, .room-meeting) .room-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .room:not(.room-focus, .room-meeting) .stage {
+    flex: none;
+    min-height: min(480px, var(--chat-stage-space));
+    height: min(64svh, var(--chat-stage-space));
+  }
+  .room:not(.room-focus, .room-meeting) .conversation-section > .chat-form {
+    position: fixed;
+    z-index: 18;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(var(--chat-keyboard-inset) + max(6px, env(safe-area-inset-bottom)));
+    max-width: 580px;
+    margin: 0 auto;
+    padding: 5px;
+    border-radius: 12px;
+    background: #fffdf8;
+    box-shadow: 0 3px 18px #51392929;
+  }
+  .room .conversation-section .chat-form .send-button { min-width: 44px; min-height: 44px; }
+  .room.room-meeting .conversation-section .chat-form { visibility: hidden; }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .stage-bottom,
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .character-name {
+    display: none;
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .portrait-window {
+    top: 34px;
+    bottom: auto;
+    /* Reserve the lower portion for a multiline reply while keeping the mouth visible. */
+    height: min(500px, calc(140% - 130px));
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble {
+    bottom: 8px;
+    min-height: 0;
+    max-height: 43%;
+    overflow: auto;
+    padding: 8px 12px;
+    background-color: #fffaf3f2;
+  }
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble p {
+    min-height: 0;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .room[data-chat-viewport="short"] .portrait-window {
+    left: 0;
+    width: 42%;
+    height: max(100%, 270px);
+  }
+  .room[data-chat-viewport="short"] .dialogue-bubble {
+    top: 50px;
+    bottom: auto;
+    left: 42%;
+    right: 8px;
+    max-height: calc(100% - 56px);
+  }
+}
+@media (min-width: 600px) and (max-width: 960px) and (pointer: coarse) and (orientation: landscape) {
+  .room[data-chat-viewport="short"] .stage-top { left: 42%; top: 6px; right: 8px; }
+  .room[data-chat-viewport="short"] .portrait-window { top: -12px; }
+}

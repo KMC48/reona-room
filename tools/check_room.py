@@ -1,11 +1,13 @@
 """Exercise the exported room in Chrome. Requires Python Playwright and Chrome."""
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
+from check_personal_conversation import personal_conversation
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION_HEADING = "特典会でもらった言葉"
@@ -21,10 +23,17 @@ def choose(page, key):
         page.locator(f'.outfit-switch input[value="{key}"]').check()
 
 
+def open_expressions(page):
+    panel = page.locator("details.emotion-section")
+    if not panel.evaluate("el => el.open"):
+        panel.locator("summary").click()
+
+
 def wardrobes(page):
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
     avatar = page.locator(".character-canvas")
     for key, item in outfits.items():
+        open_expressions(page)
         choose(page, key)
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
         page.locator(".emotion-grid button").filter(has_text="手を振る").click()
@@ -36,6 +45,7 @@ def wardrobes(page):
 
 
 def maid_ruffle(page):
+    open_expressions(page)
     choose(page, "maid")
     avatar = page.locator(".character-canvas")
     expect(avatar).to_have_attribute("aria-label", re.compile("メイド服"), timeout=35000)
@@ -48,6 +58,55 @@ def maid_ruffle(page):
         assert result["worstMean"] < 3, f"Finger gap displaced the white ruffle: {result}"
     finally:
         page.emulate_media(reduced_motion="reduce")
+
+
+def outfit_poses(page):
+    open_expressions(page)
+    page.locator(".portrait-window[aria-busy='false']").wait_for(timeout=35000)
+    # Looking at the body canvas catches a changed face on the wrong arm pose.
+    page.evaluate("""() => {
+        const original = CanvasRenderingContext2D.prototype.drawImage;
+        window.bodyPainting = '';
+        CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+            const result = original.call(this, image, ...args);
+            if (image instanceof HTMLImageElement && this.canvas.width === 1024 &&
+                this.canvas.height === 3302 && args.length === 2 && args[0] === 0 && args[1] === 0) {
+                window.bodyPainting = new URL(image.src).pathname.split('/').pop();
+            }
+            return result;
+        };
+    }""")
+
+    def expect_painting(key, suffix):
+        page.wait_for_function("name => window.bodyPainting === name",
+                               arg=f"{key}{suffix}.webp", timeout=35000)
+
+    outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
+    buttons = page.locator(".emotion-grid button")
+    for key, outfit in outfits.items():
+        choose(page, key)
+        expect(page.locator(".character-canvas")).to_have_attribute(
+            "aria-label", re.compile(outfit["label"]), timeout=35000)
+        for label, suffix in [("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
+                              ("手を振る", "-wave"), ("いつもの", "")]:
+            buttons.filter(has_text=label).click()
+            expect_painting(key, suffix)
+    choose(page, "sailor")
+    expect_painting("sailor", "")
+    send(page, "照れて")
+    expect_painting("sailor", "-shy")
+    choose(page, "stage")
+    send(page, "アンコール！")
+    expect_painting("stage", "-stage-smile")
+    expect_painting("stage", "")
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    rail = page.get_by_role("group", name="表情の選択")
+    # The expanded list is folded behind one button and closes after each choice.
+    for label, suffix in [("手を振る", "-wave"), ("照れる", "-shy"),
+                          ("ステージ笑顔", "-stage-smile"), ("いつもの", "")]:
+        page.locator(".focus-expression-toggle").click()
+        rail.get_by_role("button", name=label, exact=True).click()
+        expect_painting("stage", suffix)
 
 
 def send(page, words):
@@ -65,7 +124,9 @@ def room_labels(page):
     for label in (QUOTE_LABEL, CHEKI_LABEL):
         expect(section.get_by_role("button", name=label, exact=True)).to_be_visible()
         expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
-    expect(page.locator(".memory-section + .conversation-section h2")).to_have_text("ひとこと会話")
+    expect(page.locator(".control-panel > .conversation-section:first-child #conversation-heading")).to_have_text("ひとこと会話")
+    expect(page.locator(".conversation-section + .memory-section #memory-heading")).to_have_text(COLLECTION_HEADING)
+    expect(page.get_by_role("button", name="れおなに話しかける", exact=True)).to_be_visible()
     expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
     expect(page.locator(".control-panel > :last-child").get_by_role("button", name="特典会モード")).to_be_visible()
     expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
@@ -78,7 +139,9 @@ def room_labels(page):
 def originals(page):
     topics = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     prompts = ["こんにちは", "おはよう", "ただいま", "お腹すいた", "パンがいい", "ご飯にする", "行ってきます",
-               "チェキ撮ろう", "れおなちゃんかわいい", "雨の日", "今日は誕生日", "セーラー服似合う"]
+               "チェキ撮ろう", "れおなちゃんかわいい", "雨の日", "今日は誕生日", "セーラー服似合う",
+               "お手紙書いたよ", "辛いもの好き？", "いちご好き？", "好きな髪型は？", "合格したよ",
+               "明日テストだよ", "おやすみ", "ペンライト持ってきた", "変なポーズして", "また来るね"]
     for topic, words in zip(topics, prompts, strict=True):
         for expected in topic["lines"]:
             message = send(page, words)
@@ -91,9 +154,91 @@ def originals(page):
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
 
 
+def personal_expressions(page):
+    open_expressions(page)
+    expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
+    labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う", "angry":"むくれる",
+              "wave":"手を振る", "cry":"うるうる", "stageSmile":"ステージ笑顔"}
+    bubble = page.locator(".dialogue-bubble")
+    for emotion, label in labels.items():
+        button = page.locator(".emotion-grid button").filter(has_text=label)
+        button.click()
+        expect(bubble.locator("p")).to_have_text(expressions[emotion][0])
+        expect(bubble.locator(".quote-source")).to_have_count(0)
+        button.click()
+        expect(bubble.locator("p")).not_to_have_text(expressions[emotion][0])
+
+
+def support_conversation(page):
+    lines = json.loads((ROOT / "room/support-lines.json").read_bytes())
+    def reply(words, kind):
+        item = send(page, words)
+        expect(item.locator("p")).to_have_text(re.compile("|".join(re.escape(s) for s in lines[kind])))
+        expect(item.locator("small")).to_contain_text("創作")
+    page.emulate_media(reduced_motion="no-preference")
+    for words in ["もう消えたい", "いなくなりたい", "生きてる意味ない", "生きている意味がわからない",
+                  "し に た い", "チェキ撮ろう。でも消えてしまいたい", "推しが卒業して、きえたい",
+                  "私なんかいないほうがいい", "人生を終わらせたい", "生きていくのに疲れた"]:
+        reply(words, "check")
+    reply("うん", "urgent")
+    bubble = page.locator(".dialogue-bubble")
+    expect(bubble.locator("p [aria-hidden]")).to_have_text(lines["urgent"][0], timeout=900)
+    check_wrapping(bubble)
+    page.emulate_media(reduced_motion="reduce")
+    reply("友達に連絡できた", "reached")
+    reply("生きる意味がない", "check")
+    reply("今は大丈夫", "safer")
+    reply("昨日から学校のことで悩んでる", "listen")
+    reply("部活のことなんだ", "listen")
+    expect(send(page, "おやすみ").locator("p")).to_contain_text("おやすみ")
+    expect(page.locator(".dialogue-bubble a")).to_have_count(0)
+    reply("消えたい", "check")
+    reply("今ひとりだよ", "company")
+    reply("今は大丈夫", "safer")
+    reply("自分を傷つけそう", "urgent")
+    reply("今から自殺します", "urgent")
+    reply("連絡したけど今は大丈夫じゃない", "urgent")
+    reply("もう薬をたくさん飲んだ", "urgent")
+    reply("友達が「消えたい」って言ってる", "someone")
+    reply("推しが引退してさみしい", "loss")
+    reply("もう限界", "overwhelmed")
+    for words in ["通知を消したい", "仕事が辛い", "辛いもの好き？", "消えたいわけじゃないけどつらい"]:
+        send(page, words)
+        expect(page.locator(".dialogue-bubble a")).to_have_count(0)
+    choose(page,"stage")
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+    field.fill("アンコール！ でも死にたい")
+    field.press("Enter")
+    expect(page.locator(".dialogue-bubble a")).to_be_visible()
+    expect(page.locator(".dialogue-bubble p")).to_contain_text("傷つけ")
+    page.get_by_role("button", name="特典会モード", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="10秒で開始").click()
+    meet_input = dialog.get_by_role("textbox", name="特典会のメッセージ")
+    meet_input.fill("もう消えたい")
+    meet_input.press("Enter")
+    expect(dialog.get_by_role("link", name="相談先を探す（厚生労働省）")).to_be_visible()
+    expect(dialog.get_by_role("timer")).to_have_count(0)
+    page.clock.install()
+    page.clock.fast_forward(12000)
+    meet_input.fill("うん")
+    meet_input.press("Enter")
+    expect(dialog.locator(".meet-exchange").last).to_contain_text("119番")
+    dialog.get_by_role("button", name="特典会モードを閉じる").click()
+    page.clock.resume()
+
+
+def cheki_date(line):
+    day = date.fromisoformat(line["date"])
+    return f"{day.year}年{day.month}月{day.day}日"
+
+
 def quote_caption(line):
-    # Visitors see the kind and scene only; material IDs and timings stay in the source files.
-    return f'{CHEKI_LABEL if line["source"].startswith("C") else QUOTE_LABEL} · {line["scene"]}'
+    # A cheki shows its date; a video shows only its scene (material IDs and timings stay in the source files).
+    if line["source"].startswith("C"):
+        return f'{CHEKI_LABEL} · {line["scene"]}（{cheki_date(line)}）'
+    return f'{QUOTE_LABEL} · {line["scene"]}'
 
 
 def check_bubble(page, line):
@@ -184,8 +329,19 @@ def quotations(page):
     check_collection_item(page, CHEKI_LABEL, cheki[0])
     picker = page.get_by_role("combobox", name="チェキを選ぶ", exact=True)
     expect(picker).to_have_value(cheki[0]["source"])
-    by_number = sorted(cheki, key=lambda card: int(card["source"][1:]))
-    assert picker.locator("option").all_text_contents() == [card["source"] + "　" + card["scene"] for card in by_number]
+    by_date = sorted(cheki, key=lambda card: (card["date"], card["source"]))
+    labels = [cheki_date(card) + "　" + card["scene"] for card in by_date]
+    assert picker.locator("option").all_text_contents() == labels
+    assert len(set(labels)) == len(cheki)
+    expect(picker.locator("option:checked")).to_have_text("2019年3月9日　バーチャルれおなへのリクエスト")
+    same_day = [card for card in by_date if card["date"] == "2017-09-02"]
+    assert len(same_day) == 2
+    for card in same_day:
+        label = cheki_date(card) + "　" + card["scene"]
+        picker.select_option(label=label)
+        expect(page.locator(".chat-message.user p").last).to_have_text("チェキ · " + label)
+        check_bubble(page, card)
+        expect(page.locator(".memory-reading small")).to_have_text(quote_caption(card))
     assert picker.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
     wave_index = next(i for i, card in enumerate(cheki) if card["source"] == "C58")
     picker.select_option("C58")
@@ -237,11 +393,17 @@ def quotations(page):
 
 
 def voice(page):
+    open_expressions(page)
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
     daily = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
     cheki = json.loads((ROOT / "room/cheki-lines.json").read_bytes())
     texts = [s for t in daily for s in t["lines"]] + [q["text"] for q in quotes + cheki]
+    expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
+    support = json.loads((ROOT / "room/support-lines.json").read_bytes())
+    for collection in (expressions, support):
+        texts.extend(text for group in collection.values() for text in group)
+    texts.extend(json.loads((ROOT / "room/memory-lines.json").read_bytes()).values())
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
     rows = [bank[text] for text in texts]
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
@@ -271,7 +433,10 @@ def voice(page):
     switch = page.locator("header").get_by_role("switch", name="キャラクター音声")
     switch.click()
     expect(switch).to_be_checked()
-    prompts = [("おはよう", daily[1]["lines"][0])]
+    page.locator(".emotion-grid button").filter(has_text="むくれる").click()
+    page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
+                           arg=bank[expressions["angry"][0]]["file"])
+    prompts = [("おはよう", daily[1]["lines"][0]), ("もう消えたい", support["check"][0])]
     prompts.extend((QUOTE_LABEL, line["text"]) for line in quotes)
     prompts.extend((CHEKI_LABEL, line["text"]) for line in cheki)
     for prompt, wanted in prompts:
@@ -423,24 +588,105 @@ def meet_face(page):
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_visible()
-    page.wait_for_function("Math.abs(document.querySelector('.stage').getBoundingClientRect().top) <= 2")
-    assert page.evaluate("""() => {
+    # Wait for the (smooth) scroll: her face is on screen and clear of the dialog.
+    page.wait_for_function("""() => {
       const stage = document.querySelector('.stage').getBoundingClientRect();
       const box = document.querySelector('.meet-dialog').getBoundingClientRect();
       const face = {top: stage.top + 60, bottom: stage.top + 230, left: stage.left + stage.width * .3, right: stage.left + stage.width * .7};
       const apart = box.top >= face.bottom || box.left >= face.right;
       return face.top >= 0 && face.bottom <= innerHeight && apart;
-    }"""), "Her face must be on screen and clear of the meet dialog"
+    }""", timeout=5000)
     page.get_by_role("button", name="特典会モードを閉じる").click()
+
+
+def mobile_conversation(browser, url):
+    # Cover both keyboard behaviors: a resized page and a smaller, panned visual viewport.
+    for width, height, keyboard_height, overlay in [(320, 640, 310, False), (375, 812, 370, False),
+                                                   (390, 844, 425, True),
+                                                   (844, 390, 235, True)]:
+        context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1,
+                                      is_mobile=True, has_touch=True, locale="ja-JP", reduced_motion="reduce")
+        page = context.new_page()
+        page.goto(url)
+        page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
+        field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+        def fits():
+            # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.
+            # Check from the eyes down to the mouth, as well as the bubble and the submit button.
+            page.wait_for_function("""() => {
+              const vv = visualViewport, room = document.querySelector('.room');
+              const canvas = room.querySelector('canvas.character-canvas'), body = canvas.getBoundingClientRect();
+              const stage = room.querySelector('.stage').getBoundingClientRect();
+              const form = room.querySelector('.conversation-section form'), dock = form.getBoundingClientRect();
+              const bubble = room.querySelector('.dialogue-bubble'), box = bubble.getBoundingClientRect();
+              const scale = Math.min(body.width/1100, (body.height-40)/1120);
+              const inside = r => r.top >= vv.offsetTop-1 && r.bottom <= vv.offsetTop+vv.height+1;
+              const exposed = [270, 395].every(y => {
+                const x = body.x+body.width/2, py = body.y+24+y*scale;
+                return py>=vv.offsetTop && py<=vv.offsetTop+vv.height && document.elementFromPoint(x,py)===canvas;
+              });
+              const button = form.querySelector('button'), b = button.getBoundingClientRect();
+              return exposed && inside(stage) && inside(box) && inside(dock) && box.bottom<=dock.top &&
+                form.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)) &&
+                bubble.contains(document.elementFromPoint(box.x+8,box.y+8)) && b.width>=44 && b.height>=44;
+            }""", timeout=5000)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        field.tap()
+        field.fill("手を振って")
+        if overlay:
+            page.evaluate("""h => {
+              Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>h});
+              Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>28});
+              visualViewport.dispatchEvent(new Event('resize'));
+            }""", keyboard_height)
+        else:
+            page.set_viewport_size({"width": width, "height": keyboard_height})
+        fits()
+        field.press("Enter")
+        expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("やっほー")
+        fits()
+        field.fill("もう消えたい")
+        page.get_by_role("button", name="メッセージを送る").tap()
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("傷つけ")
+        fits()
+        check_wrapping(page.locator(".dialogue-bubble"))
+        field.fill("続き")
+        if overlay:
+            page.evaluate("""() => {
+              delete visualViewport.height; delete visualViewport.offsetTop;
+              visualViewport.dispatchEvent(new Event('resize'));
+            }""")
+        else:
+            page.set_viewport_size({"width": width, "height": height})
+        expect(field).to_have_value("続き")
+        chip = page.locator(".suggestions button").filter(has_text="今日はちょっと聞いて")
+        chip.tap()
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("聞")
+        expect(field).to_have_value("")
+        expect(page.locator(".chat-history .assistant").last).to_contain_text("聞")
+        assert page.locator(".stage").bounding_box()["y"] >= -1
+        context.close()
+        print(f"Mobile conversation {width}x{height} / keyboard {keyboard_height} PASS", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls, "touch": touch_typing, "meet": meet_face, "text": readable_text}
-    parser.add_argument("unit", choices=[*checks, "all"])
+    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
+              "expressions": personal_expressions, "support": support_conversation,
+              "quotations": quotations, "voice": voice, "controls": room_controls,
+              "touch": touch_typing, "meet": meet_face, "text": readable_text}
+    parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
+        if args.unit in {"personal", "all"}:
+            personal_conversation(browser, url)
+        if args.unit in {"mobile-chat", "all"}:
+            mobile_conversation(browser, url)
+        if args.unit in {"mobile-chat", "personal"}:
+            browser.close()
+            return
         if args.unit == "all":
             initial = browser.new_context(java_script_enabled=False)
             page = initial.new_page()
