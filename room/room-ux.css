@@ -1,0 +1,99 @@
+/* The conversation log grows with the page instead of scrolling inside its own box. */
+.chat-history {
+  max-height: none;
+  overflow: visible;
+}
+
+/* Readable on a phone: text people need to read is at least 12px and at least 4.5:1 against the paper.
+   The faint "Reona" / "A LITTLE MOMENT" watermark and the logo star stay as decoration. */
+.wordmark small,
+.stage-bottom span,
+.eyebrow,
+.emotion-button span,
+.emotion-button small,
+.conversation-note,
+.suggestions button,
+.chat-message small,
+.quote-heading small,
+.connection-note,
+.memory-reading small,
+.quote-buttons button,
+.room-header .voice-row label {
+  font-size: 12px;
+}
+.wordmark small,
+.stage-bottom span:not(.emotion-tag),
+.conversation-note,
+.connection-note {
+  color: #66553f;
+}
+.eyebrow,
+.quote-heading small,
+.chat-message small {
+  color: #725a3d;
+}
+.emotion-button small { letter-spacing: .04em; }
+/* At 12px the subtitle wraps into 2-3 lines beside the voice switch; the REONA ROOM mark says the same. */
+@media (max-width: 420px) {
+  .wordmark small { display: none; }
+}
+.quote-buttons button { color: #53563f; }
+
+/* Expanded view: one button opens the expression list under it. */
+.room-focus .focus-expressions {
+  position: absolute;
+  z-index: 20;
+  top: calc(max(12px, env(safe-area-inset-top)) + 49px);
+  right: var(--room-right);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 160px);
+}
+.room-focus .focus-expression-toggle {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d8c8b2;
+  border-radius: 20px;
+  color: #655041;
+  background: #fffdf6ed;
+  font-size: 14px;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.room-focus .focus-expression-toggle[aria-expanded=true] {
+  color: #fff;
+  border-color: #754452;
+  background: #754452;
+}
+.room-focus .focus-expression-toggle:focus-visible,
+.room-focus .focus-expressions .focus-controls button:focus-visible {
+  outline: 2px solid #86505a;
+  outline-offset: 2px;
+}
+.room-focus .focus-expressions .focus-controls {
+  position: static;
+  inset: auto;
+  min-height: 0;
+  max-height: none;
+  flex: 0 1 auto;
+}
+.room.room-visual-only .focus-expressions,
+.room-meeting .focus-expressions,
+.room-typing .focus-expressions {
+  display: none !important;
+}
+
+/* On touch screens the keyboard can cover the bottom of the room, so the field moves to the top while typing. */
+@media (pointer: coarse) {
+  .room-focus.room-typing .stage-top,
+  .room-focus.room-typing .stage > .meet-trigger {
+    visibility: hidden;
+  }
+  .room-focus.room-typing .focus-interactions {
+    top: max(10px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+}

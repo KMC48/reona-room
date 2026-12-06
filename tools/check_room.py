@@ -92,15 +92,8 @@ def originals(page):
 
 
 def quote_caption(line):
-    if line["source"].startswith("C"):
-        return f'{CHEKI_LABEL} · {line["scene"]}（{line["source"]}）'
-
-    def stamp(seconds):
-        tenths = int(seconds * 10 + 0.5)
-        minutes, remainder = divmod(tenths, 600)
-        return f"{minutes}:{remainder // 10:02d}.{remainder % 10}"
-
-    return f'{QUOTE_LABEL} · {line["scene"]}（{line["source"]} {stamp(line["start"])}–{stamp(line["end"])}）'
+    # Visitors see the kind and scene only; material IDs and timings stay in the source files.
+    return f'{CHEKI_LABEL if line["source"].startswith("C") else QUOTE_LABEL} · {line["scene"]}'
 
 
 def check_bubble(page, line):
@@ -112,11 +105,14 @@ def check_bubble(page, line):
 
 
 def check_collection_item(page, label, line):
+    users = page.locator(".chat-message.user").count()
     page.get_by_role("button", name=label, exact=True).click()
     caption = quote_caption(line)
     for component in (page.locator(".memory-reading"), page.locator(".chat-message.assistant").last):
         expect(component.locator("p")).to_have_text(line["text"])
         expect(component.locator("small")).to_have_text(caption)
+    # The log keeps the latest 15 entries, so older visitor lines may drop out; none may be added.
+    assert page.locator(".chat-message.user").count() <= users, "A collection button must not log words for the visitor"
     if label == CHEKI_LABEL:
         expressions = {"neutral": "いつもの", "happy": "笑う", "shy": "照れる", "wave": "手を振る"}
         active = page.locator('.emotion-grid button[aria-pressed="true"] span')
@@ -145,6 +141,16 @@ def check_wrapping(bubble):
         last.top >= bounds.top - 1 && last.bottom <= bounds.bottom + 1 &&
         (innerWidth > 375 || new Set(lines.map(r => r.top)).size > 1);
     }"""), "The long quote must wrap on a phone and remain readable to its last line"
+
+
+def check_page_log(page):
+    log = page.locator(".chat-history")
+    assert log.evaluate("""box => getComputedStyle(box).overflowY === 'visible' && box.scrollHeight <= box.clientHeight + 1
+      && box.querySelectorAll('.chat-message').length > 6"""), "The chat log must grow with the page, not scroll in a box"
+    assert page.evaluate("""() => {
+      const form = document.querySelector('.conversation-section .chat-form').getBoundingClientRect();
+      return form.top >= 0 && form.bottom <= innerHeight + 1;
+    }"""), "After a reply the input must be in view"
 
 
 def check_phone_scroll(page, transcript, reply_selector):
@@ -176,7 +182,7 @@ def quotations(page):
     assert len(cheki) == len({line["id"] for line in cheki}) == 79
     first, _, guest_seats = lines[:3]
     assert [line["id"] for line in lines[:3]] == ["memory-v04", "memory-v06-b", "memory-v11"]
-    assert quote_caption(guest_seats).endswith("（V11 0:24.5–0:34.8）")
+    assert quote_caption(guest_seats) == QUOTE_LABEL + " · " + guest_seats["scene"]
     longest = max(lines, key=lambda line: len(line["text"]))
     for index, card in enumerate(cheki):
         check_collection_item(page, CHEKI_LABEL, card)
@@ -199,7 +205,8 @@ def quotations(page):
     check_collection_item(page, QUOTE_LABEL, first)
     expect(picker).to_have_count(0)
     check_collection_item(page, CHEKI_LABEL, cheki[(wave_index + 1) % len(cheki)])
-    check_phone_scroll(page, page.locator(".chat-history"), ".chat-message.assistant p")
+    page.wait_for_timeout(700)  # let the smooth scroll to the input finish
+    check_page_log(page)
     legacy_reply = send(page, "動画のセリフ")
     expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
     expect(legacy_reply.locator("small")).to_have_text(quote_caption(lines[1]))
@@ -323,10 +330,28 @@ def room_controls(page):
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
+    toggle = page.locator(".focus-expression-toggle")
     page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").uncheck()
-    expect(page.locator(".focus-controls")).to_be_hidden()
+    expect(toggle).to_be_hidden()
     page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").check()
-    expect(page.locator(".focus-controls")).to_be_visible()
+    expect(toggle).to_be_visible()
+    settings.click()  # close the display menu
+    # The expression list stays folded behind one button and closes after a choice.
+    expect(page.locator(".focus-controls")).to_have_count(0)
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    rail = page.get_by_role("group", name="表情の選択")
+    expect(rail.get_by_role("button")).to_have_count(7)
+    rail.get_by_role("button", name="照れる", exact=True).click()
+    expect(page.locator(".focus-controls")).to_have_count(0)
+    expect(toggle).to_have_text("表情 · 照れる")
+    toggle.click()
+    page.get_by_role("textbox", name="キャラクターへのメッセージ").focus()
+    expect(page.locator(".focus-controls")).to_have_count(0)
+    expect(toggle).to_be_hidden()
+    page.get_by_role("textbox", name="キャラクターへのメッセージ").blur()
+    expect(toggle).to_be_visible()
+    settings.click()
     page.get_by_role("button", name="キャラクターのみ表示", exact=True).click()
     expect(page.locator(".dialogue-bubble")).to_be_hidden()
     page.get_by_role("button", name="キャラクターのみの表示を終了").click()
@@ -357,7 +382,7 @@ def room_controls(page):
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
     field.fill("アンコール！")
     field.press("Enter")
-    expect(page.get_by_role("button", name="ステージ笑顔", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ笑顔"))
     page.get_by_role("button", name="全画面表示を終了").click()
     if page.get_by_role("button", name="通常表示に戻す").is_visible():
         page.get_by_role("button", name="通常表示に戻す").click()
@@ -365,9 +390,62 @@ def room_controls(page):
     expect(voice_switch).not_to_be_checked()
 
 
+def touch_typing(page):
+    """On a phone the keyboard may cover the bottom, so the field moves to the top while typing."""
+    ctx = page.context.browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                           locale="ja-JP", reduced_motion="reduce")
+    phone = ctx.new_page()
+    phone.goto(page.url, wait_until="domcontentloaded")
+    expect(phone.get_by_role("button", name="特典会モード", exact=True)).to_be_enabled(timeout=35000)
+    phone.get_by_role("button", name="キャラクターを大きく表示").tap()
+    field = phone.get_by_role("textbox", name="キャラクターへのメッセージ")
+    resting = field.bounding_box()["y"]
+    assert resting > 844 / 2
+    field.tap()
+    expect(phone.locator(".room-typing")).to_have_count(1)
+    expect(phone.locator(".focus-expression-toggle")).to_be_hidden()
+    assert field.bounding_box()["y"] < 80, "While typing, the field must sit at the top of the room"
+    field.fill("こんにちは")
+    phone.get_by_role("button", name="メッセージを送る").tap()
+    expect(phone.locator(".chat-message.user").last).to_have_text(re.compile("こんにちは"))
+    expect(phone.locator(".room-typing")).to_have_count(0)
+    assert phone.evaluate("document.activeElement.tagName !== 'INPUT'"), "Sending must close the keyboard"
+    assert field.bounding_box()["y"] > 844 / 2
+    expect(phone.locator(".focus-expression-toggle")).to_be_visible()
+    ctx.close()
+
+
+def readable_text(page):
+    """Text people read is at least 12px; the faint watermark and logo star are decoration."""
+    send(page, "こんにちは")
+    small = page.evaluate("""() => [...document.querySelectorAll('body *')]
+      .filter(el => !el.closest('.stage-caption, .logo-mark') && el.getClientRects().length &&
+        [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) &&
+        parseFloat(getComputedStyle(el).fontSize) < 12)
+      .map(el => el.textContent.trim().slice(0, 20))""")
+    assert not small, small
+
+
+def meet_face(page):
+    """Opening the meet-and-greet from the bottom of the page brings her face into view above the dialog."""
+    page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+    page.get_by_role("button", name="特典会モード", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    page.wait_for_function("Math.abs(document.querySelector('.stage').getBoundingClientRect().top) <= 2")
+    assert page.evaluate("""() => {
+      const stage = document.querySelector('.stage').getBoundingClientRect();
+      const box = document.querySelector('.meet-dialog').getBoundingClientRect();
+      const face = {top: stage.top + 60, bottom: stage.top + 230, left: stage.left + stage.width * .3, right: stage.left + stage.width * .7};
+      const apart = box.top >= face.bottom || box.left >= face.right;
+      return face.top >= 0 && face.bottom <= innerHeight && apart;
+    }"""), "Her face must be on screen and clear of the meet dialog"
+    page.get_by_role("button", name="特典会モードを閉じる").click()
+
+
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
+    checks = {"wardrobe": wardrobes, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls, "touch": touch_typing, "meet": meet_face, "text": readable_text}
     parser.add_argument("unit", choices=[*checks, "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:

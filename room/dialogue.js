@@ -14,14 +14,9 @@ function quoteReply(line) {
   return {emotion: line.emotion, text: line.text, quote: line};
 }
 
-function sourceTime(seconds) {
-  const whole = Math.round(seconds * 10);
-  return Math.floor(whole / 600) + ":" + String(Math.floor(whole / 10) % 60).padStart(2, "0") + "." + whole % 10;
-}
-
+// Visitors see the kind and the scene. Material IDs and timings stay in the source files.
 function quoteCaption(line) {
-  if (line.kind === "cheki") return chekiLabel + " · " + line.scene + "（" + line.source + "）";
-  return videoLabel + " · " + line.scene + "（" + line.source + " " + sourceTime(line.start) + "–" + sourceTime(line.end) + "）";
+  return (line.kind === "cheki" ? chekiLabel : videoLabel) + " · " + line.scene;
 }
 
 function extraRoomReply(message, memory, inMeet) {

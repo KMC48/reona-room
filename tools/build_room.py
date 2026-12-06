@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from memory_layout import COLLECTIONS, apply_memory_layout
 from photo_pose import photo_pose
+from room_ux import room_ux
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -157,8 +158,9 @@ def build():
     js, html = attribution(js, html)
     js, html = apply_memory_layout(js, html, sub_once)
     js = photo_pose(js, sub_once)
+    js = room_ux(js, sub_once)
     js = voice_bank(js, video + cheki)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css"])
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "room-ux.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"
