@@ -11,6 +11,10 @@
 }
 .fabric-sailor { background: linear-gradient(130deg,#263451 47%,#f8f6ed 47% 62%,#a73246 62%); }
 .fabric-maid { background: linear-gradient(130deg,#b73c51 49%,#fff9f0 49% 78%,#e4999c 78%); }
+.dialogue-meta > span:first-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 @media (max-width: 1099px) {
   .outfit-switch select { display: block; max-width: 114px; }
   .outfit-switch label { display: none; }

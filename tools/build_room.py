@@ -92,8 +92,9 @@ def attribution(js, html):
     return js, html
 
 
-def voice_bank(js):
+def voice_bank(js, video):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
+    assert all(line["text"] in bank for line in video), "Missing audio for a transcribed message"
     clips = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
@@ -115,11 +116,15 @@ def build():
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
     video = json.loads((DATA / "video-lines.json").read_bytes())
     sources = json.loads((DATA / "video-sources.json").read_bytes())
-    assert len({line["id"] for line in video}) == len(video)
+    assert video and len({line["id"] for line in video}) == len(video)
+    assert len({line["text"] for line in video}) == len(video)
+    assert all(line["scene"].strip() and line["text"].strip() for line in video)
+    assert all(line["cue"].strip() for line in video)
+    assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in video)
     assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
     dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
-    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "(meetVoice!==undefined&&meetTopicReply(e))||extraRoomReply(e,H.current)||")
+    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
     prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう", VIDEO_LABEL]
@@ -128,7 +133,7 @@ def build():
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
     js, html = attribution(js, html)
-    js = voice_bank(js)
+    js = voice_bank(js, video)
     css = (STYLES / BASE_STYLE).read_text("utf8") + "\n" + (DATA / "wardrobe.css").read_text("utf8")
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"

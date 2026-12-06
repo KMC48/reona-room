@@ -64,20 +64,89 @@ def originals(page):
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
 
 
+def quote_caption(line):
+    def stamp(seconds):
+        tenths = int(seconds * 10 + 0.5)
+        minutes, remainder = divmod(tenths, 600)
+        return f"{minutes}:{remainder // 10:02d}.{remainder % 10}"
+
+    return f'{QUOTE_LABEL} · {line["scene"]}（{line["source"]} {stamp(line["start"])}–{stamp(line["end"])}）'
+
+
+def check_bubble(page, line):
+    bubble = page.locator(".dialogue-bubble")
+    expect(bubble.locator("p")).to_have_text(line["text"])
+    expect(bubble.locator("p")).to_have_attribute("aria-label", line["text"])
+    expect(bubble.locator(".quote-source")).to_have_text(quote_caption(line))
+    return bubble
+
+
+def check_wrapping(bubble):
+    assert bubble.evaluate("""bubble => {
+      const bounds = bubble.getBoundingClientRect();
+      const stage = bubble.closest('.stage').getBoundingClientRect();
+      const paragraph = bubble.querySelector('p');
+      for (const box of [paragraph, bubble]) {
+        if (['auto', 'scroll'].includes(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight;
+      }
+      const text = paragraph.querySelector('[aria-hidden]').firstChild;
+      const range = document.createRange();
+      range.selectNodeContents(bubble.querySelector('.dialogue-meta > span:first-child'));
+      const speakerLines = range.getClientRects().length;
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()];
+      const last = lines.at(-1);
+      return speakerLines === 1 && bounds.top >= stage.top - 1 && bounds.bottom <= stage.bottom + 1 &&
+        bounds.left >= 0 && bounds.right <= innerWidth + 1 &&
+        lines.every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1) &&
+        last.top >= bounds.top - 1 && last.bottom <= bounds.bottom + 1 &&
+        (innerWidth > 375 || new Set(lines.map(r => r.top)).size > 1);
+    }"""), "The long quote must wrap on a phone and remain readable to its last line"
+
+
+def check_phone_scroll(page, transcript, reply_selector):
+    if page.viewport_size["width"] > 375:
+        return
+    assert transcript.evaluate("""(box, selector) => {
+      if (!['scroll', 'auto'].includes(getComputedStyle(box).overflowY)) return false;
+      box.scrollTop = 0;
+      box.scrollTop = box.scrollHeight;
+      const lastReply = [...box.querySelectorAll(selector)].at(-1);
+      const text = lastReply.lastChild;
+      const lastCharacter = document.createRange();
+      lastCharacter.setStart(text, text.length - 1);
+      lastCharacter.setEnd(text, text.length);
+      const tail = lastCharacter.getBoundingClientRect();
+      const bounds = box.getBoundingClientRect();
+      return box.scrollTop > 0 && box.scrollWidth <= box.clientWidth + 1 &&
+        Math.abs(box.scrollHeight - box.scrollTop - box.clientHeight) <= 1 &&
+        tail.top >= bounds.top - 1 && tail.bottom <= bounds.bottom + 1 &&
+        tail.left >= bounds.left - 1 && tail.right <= bounds.right + 1;
+    }""", reply_selector), "The phone transcript must scroll to the last character"
+
+
 def quotations(page):
     room_labels(page)
     lines = json.loads((ROOT / "room/video-lines.json").read_bytes())
-    for line in lines + [lines[0]]:
+    first = lines[0]
+    assert "関係者席" in first["text"]
+    assert quote_caption(first).endswith("（V11 0:24.5–0:34.8）")
+    longest = max(lines, key=lambda line: len(line["text"]))
+    history_reply = page.locator(".chat-message.assistant").last
+    for line in lines + [first]:
         page.get_by_role("button", name=QUOTE_LABEL, exact=True).click()
-        expect(page.locator(".chat-message.assistant p").last).to_have_text(line["text"])
-        source = QUOTE_LABEL + " · " + line["source"]
-        expect(page.locator(".chat-message.assistant small").last).to_contain_text(source)
-        expect(page.locator(".dialogue-meta small")).to_contain_text(source)
+        expect(history_reply.locator("p")).to_have_text(line["text"])
+        expect(history_reply.locator("small")).to_have_text(quote_caption(line))
+        bubble = check_bubble(page, line)
+        if line == longest:
+            check_wrapping(bubble)
+    check_phone_scroll(page, page.locator(".chat-history"), ".chat-message.assistant p")
     legacy_reply = send(page, "動画のセリフ")
     expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
-    expect(legacy_reply.locator("small")).to_contain_text(QUOTE_LABEL + " · " + lines[1]["source"])
-    reply = send(page, "いつも応援してる")
-    expect(reply.locator("p")).to_have_text("いつもありがとう。")
+    expect(legacy_reply.locator("small")).to_have_text(quote_caption(lines[1]))
+    reply = send(page, "関係者席の思い出")
+    expect(reply.locator("p")).to_have_text(first["text"])
+    expect(reply.locator("small")).to_have_text(quote_caption(first))
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
     page.get_by_role("button", name="特典会モード", exact=True).click()
@@ -86,10 +155,16 @@ def quotations(page):
     dialog.get_by_role("radio", name="30秒").check()
     dialog.get_by_role("button", name="30秒で開始").click()
     field = dialog.get_by_role("textbox", name="特典会のメッセージ")
-    field.fill("プレゼントどうぞ")
-    field.press("Enter")
-    expect(dialog.locator(".meet-exchange").last).to_contain_text(QUOTE_LABEL + " · V01")
-    expect(dialog.locator(".meet-exchange").last).to_contain_text("いいの？")
+    reunion = next(line for line in lines if line["source"] == "V10")
+    exchanges = dialog.locator(".meet-exchange")
+    for index, (prompt, line) in enumerate([("関係者席の思い出", first), ("久しぶりのチェキ会", reunion)], 1):
+        field.fill(prompt)
+        field.press("Enter")
+        expect(exchanges).to_have_count(index)
+        meet_reply = exchanges.last.locator("p").last
+        expect(meet_reply.locator("b")).to_have_text(quote_caption(line))
+        expect(meet_reply.locator("span")).to_have_text(line["text"])
+    check_phone_scroll(page, dialog.locator(".meet-transcript"), ".meet-exchange p:last-child span")
     field.fill("初めまして")
     field.press("Enter")
     expect(dialog.locator(".meet-exchange").last).to_contain_text("れおな · 創作")
@@ -126,7 +201,7 @@ def voice(page):
       };
     }""")
     page.locator("#voice-toggle").click()
-    for prompt, wanted in [("おはよう", daily[1]["lines"][0]), ("動画のセリフ", quotes[0]["text"])]:
+    for prompt, wanted in [("おはよう", daily[1]["lines"][0])] + [(QUOTE_LABEL, q["text"]) for q in quotes]:
         expect(send(page, prompt).locator("p")).to_have_text(wanted)
         page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))", arg=bank[wanted]["file"])
     page.locator("#voice-toggle").click()
@@ -160,7 +235,12 @@ def room_controls(page):
     field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
     field.fill(QUOTE_LABEL)
     field.press("Enter")
-    expect(page.locator(".dialogue-meta small")).to_contain_text(QUOTE_LABEL + " · V10")
+    lines = json.loads((ROOT / "room/video-lines.json").read_bytes())
+    check_wrapping(check_bubble(page, lines[0]))
+    field.fill("久しぶりのチェキ会")
+    field.press("Enter")
+    reunion = next(line for line in lines if line["source"] == "V10")
+    check_wrapping(check_bubble(page, reunion))
     choose(page, "stage")
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
     field.fill("アンコール！")
