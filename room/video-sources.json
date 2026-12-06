@@ -34,5 +34,10 @@
   "V10": {
     "sha256": "817f032ff360d88b432af9daa97f3ae2993b0b3e69d0f124e3d35195b33b00cf",
     "seconds": 26.909
+  },
+  "V11": {
+    "file": "IMG_0352.MOV",
+    "sha256": "973fe596b01cddfa89ff715e957e986cf12d2c297cfe489482c0fa0a09266827",
+    "seconds": 35.016
   }
 }
