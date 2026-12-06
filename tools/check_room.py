@@ -128,9 +128,9 @@ def check_phone_scroll(page, transcript, reply_selector):
 def quotations(page):
     room_labels(page)
     lines = json.loads((ROOT / "room/video-lines.json").read_bytes())
-    first = lines[0]
-    assert "関係者席" in first["text"]
-    assert quote_caption(first).endswith("（V11 0:24.5–0:34.8）")
+    first, _, guest_seats = lines[:3]
+    assert [line["id"] for line in lines[:3]] == ["memory-v04", "memory-v06-b", "memory-v11"]
+    assert quote_caption(guest_seats).endswith("（V11 0:24.5–0:34.8）")
     longest = max(lines, key=lambda line: len(line["text"]))
     history_reply = page.locator(".chat-message.assistant").last
     for line in lines + [first]:
@@ -145,10 +145,11 @@ def quotations(page):
     expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
     expect(legacy_reply.locator("small")).to_have_text(quote_caption(lines[1]))
     reply = send(page, "関係者席の思い出")
-    expect(reply.locator("p")).to_have_text(first["text"])
-    expect(reply.locator("small")).to_have_text(quote_caption(first))
+    expect(reply.locator("p")).to_have_text(guest_seats["text"])
+    expect(reply.locator("small")).to_have_text(quote_caption(guest_seats))
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
+    page.reload(wait_until="domcontentloaded")
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_role("checkbox", name="れおなの声を再生").uncheck()
@@ -157,7 +158,9 @@ def quotations(page):
     field = dialog.get_by_role("textbox", name="特典会のメッセージ")
     reunion = next(line for line in lines if line["source"] == "V10")
     exchanges = dialog.locator(".meet-exchange")
-    for index, (prompt, line) in enumerate([("関係者席の思い出", first), ("久しぶりのチェキ会", reunion)], 1):
+    prompts = [(QUOTE_LABEL, line) for line in lines[:3]]
+    prompts.extend([("関係者席の思い出", guest_seats), ("久しぶりのチェキ会", reunion)])
+    for index, (prompt, line) in enumerate(prompts, 1):
         field.fill(prompt)
         field.press("Enter")
         expect(exchanges).to_have_count(index)
