@@ -494,15 +494,91 @@ def room_controls(page):
     expect(voice_switch).not_to_be_checked()
 
 
+def mobile_conversation(browser, url):
+    # Cover both keyboard behaviors: a resized page and a smaller, panned visual viewport.
+    for width, height, keyboard_height, overlay in [(320, 640, 310, False), (375, 812, 370, False),
+                                                   (390, 844, 425, True),
+                                                   (844, 390, 235, True)]:
+        context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1,
+                                      is_mobile=True, has_touch=True, locale="ja-JP", reduced_motion="reduce")
+        page = context.new_page()
+        page.goto(url)
+        page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
+        field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+        def fits():
+            # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.
+            # Check from the eyes down to the mouth, as well as the bubble and the submit button.
+            page.wait_for_function("""() => {
+              const vv = visualViewport, room = document.querySelector('.room');
+              const canvas = room.querySelector('canvas.character-canvas'), body = canvas.getBoundingClientRect();
+              const stage = room.querySelector('.stage').getBoundingClientRect();
+              const form = room.querySelector('.conversation-section form'), dock = form.getBoundingClientRect();
+              const bubble = room.querySelector('.dialogue-bubble'), box = bubble.getBoundingClientRect();
+              const scale = Math.min(body.width/1100, (body.height-40)/1120);
+              const inside = r => r.top >= vv.offsetTop-1 && r.bottom <= vv.offsetTop+vv.height+1;
+              const exposed = [270, 395].every(y => {
+                const x = body.x+body.width/2, py = body.y+24+y*scale;
+                return py>=vv.offsetTop && py<=vv.offsetTop+vv.height && document.elementFromPoint(x,py)===canvas;
+              });
+              const button = form.querySelector('button'), b = button.getBoundingClientRect();
+              return exposed && inside(stage) && inside(box) && inside(dock) && box.bottom<=dock.top &&
+                form.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)) &&
+                bubble.contains(document.elementFromPoint(box.x+8,box.y+8)) && b.width>=44 && b.height>=44;
+            }""", timeout=5000)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        field.tap()
+        field.fill("手を振って")
+        if overlay:
+            page.evaluate("""h => {
+              Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>h});
+              Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>28});
+              visualViewport.dispatchEvent(new Event('resize'));
+            }""", keyboard_height)
+        else:
+            page.set_viewport_size({"width": width, "height": keyboard_height})
+        fits()
+        field.press("Enter")
+        expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("やっほー")
+        fits()
+        field.fill("もう消えたい")
+        page.get_by_role("button", name="メッセージを送る").tap()
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("傷つけ")
+        fits()
+        check_wrapping(page.locator(".dialogue-bubble"))
+        field.fill("続き")
+        if overlay:
+            page.evaluate("""() => {
+              delete visualViewport.height; delete visualViewport.offsetTop;
+              visualViewport.dispatchEvent(new Event('resize'));
+            }""")
+        else:
+            page.set_viewport_size({"width": width, "height": height})
+        expect(field).to_have_value("続き")
+        chip = page.locator(".suggestions button").filter(has_text="お腹すいた")
+        chip.tap()
+        expect(page.locator(".dialogue-bubble p")).to_contain_text("北極")
+        expect(field).to_have_value("")
+        expect(page.locator(".chat-history .assistant").last).to_contain_text("北極")
+        assert page.locator(".stage").bounding_box()["y"] >= -1
+        context.close()
+        print(f"Mobile conversation {width}x{height} / keyboard {keyboard_height} PASS", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls}
-    parser.add_argument("unit", choices=[*checks, "all"])
+    parser.add_argument("unit", choices=[*checks, "mobile-chat", "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
+        if args.unit in {"mobile-chat", "all"}:
+            mobile_conversation(browser, url)
+        if args.unit == "mobile-chat":
+            browser.close()
+            return
         if args.unit == "all":
             initial = browser.new_context(java_script_enabled=False)
             page = initial.new_page()

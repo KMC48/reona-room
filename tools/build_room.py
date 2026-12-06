@@ -171,13 +171,25 @@ def build():
     js, html = attribution(js, html)
     js = install_support_dialogue(js, sub_once)
     js, html = apply_memory_layout(js, html, sub_once)
+    mobile_chat = (DATA / "mobile-chat.js").read_text("utf8")
+    js = sub_once(js, "function careReply(", mobile_chat + "\nfunction careReply(")
+    js = sub_once(js, "const renderChatForm=", """(0,n.useEffect)(() => {
+      if (!N && !visualOnly && !meetOpen) return mountMobileChat(roomNode.current);
+    }, [N, visualOnly, meetOpen]);
+    const renderChatForm=""")
+    js = sub_once(js, 'if(!N&&!visualOnly&&!meetOpen)X.current?.scrollIntoView({block:"nearest",behavior:"smooth"})',
+                  '''if (!N && !visualOnly && !meetOpen && X.current) {
+      const history = X.current.parentElement;
+      if (window.matchMedia(mobileChatScreen).matches) history.scrollTop = history.scrollHeight;
+      else X.current.scrollIntoView({block:"nearest",behavior:"smooth"});
+    }''')
     js = photo_pose(js, sub_once)
     required = {line["text"] for line in video + cheki}
     required.update(text for topic in topics for text in topic["lines"])
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css"])
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"
