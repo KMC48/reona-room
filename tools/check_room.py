@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
 
 ROOT = Path(__file__).resolve().parents[1]
+QUOTE_LABEL = "特典会でもらった言葉"
 
 
 def choose(page, key):
@@ -38,6 +39,15 @@ def send(page, words):
     return page.locator(".chat-message.assistant").last
 
 
+def room_labels(page):
+    expect(page.get_by_role("heading", name="表情を選択", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name=QUOTE_LABEL, exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="動画のセリフ", exact=True)).to_have_count(0)
+    note = page.locator(".connection-note")
+    expect(note).to_contain_text(re.compile("制作者が特典会で受け取った動画を書き起こし"))
+    expect(note).to_contain_text("ほかのセリフは創作です")
+
+
 def originals(page):
     topics = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     prompts = ["こんにちは", "おはよう", "ただいま", "お腹すいた", "パンがいい", "ご飯にする", "行ってきます",
@@ -55,12 +65,17 @@ def originals(page):
 
 
 def quotations(page):
+    room_labels(page)
     lines = json.loads((ROOT / "room/video-lines.json").read_bytes())
     for line in lines + [lines[0]]:
-        page.get_by_role("button", name="動画のセリフ", exact=True).click()
+        page.get_by_role("button", name=QUOTE_LABEL, exact=True).click()
         expect(page.locator(".chat-message.assistant p").last).to_have_text(line["text"])
-        expect(page.locator(".chat-message.assistant small").last).to_contain_text("動画のセリフ · " + line["source"])
-        expect(page.locator(".dialogue-meta small")).to_contain_text(line["source"])
+        source = QUOTE_LABEL + " · " + line["source"]
+        expect(page.locator(".chat-message.assistant small").last).to_contain_text(source)
+        expect(page.locator(".dialogue-meta small")).to_contain_text(source)
+    legacy_reply = send(page, "動画のセリフ")
+    expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
+    expect(legacy_reply.locator("small")).to_contain_text(QUOTE_LABEL + " · " + lines[1]["source"])
     reply = send(page, "いつも応援してる")
     expect(reply.locator("p")).to_have_text("いつもありがとう。")
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
@@ -73,7 +88,7 @@ def quotations(page):
     field = dialog.get_by_role("textbox", name="特典会のメッセージ")
     field.fill("プレゼントどうぞ")
     field.press("Enter")
-    expect(dialog.locator(".meet-exchange").last).to_contain_text("動画のセリフ · V01")
+    expect(dialog.locator(".meet-exchange").last).to_contain_text(QUOTE_LABEL + " · V01")
     expect(dialog.locator(".meet-exchange").last).to_contain_text("いいの？")
     field.fill("初めまして")
     field.press("Enter")
@@ -136,15 +151,16 @@ def room_controls(page):
         page.get_by_role("radio", name=label, exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
     page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").uncheck()
-    expect(page.get_by_role("group", name="表情の選択")).to_have_count(0)
+    expect(page.locator(".focus-controls")).to_be_hidden()
     page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").check()
+    expect(page.locator(".focus-controls")).to_be_visible()
     page.get_by_role("button", name="キャラクターのみ表示", exact=True).click()
     expect(page.locator(".dialogue-bubble")).to_be_hidden()
     page.get_by_role("button", name="キャラクターのみの表示を終了").click()
     field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
-    field.fill("動画のセリフ")
+    field.fill(QUOTE_LABEL)
     field.press("Enter")
-    expect(page.locator(".dialogue-meta small")).to_contain_text("動画のセリフ")
+    expect(page.locator(".dialogue-meta small")).to_contain_text(QUOTE_LABEL + " · V10")
     choose(page, "stage")
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
     field.fill("アンコール！")
@@ -168,7 +184,7 @@ def main():
             page = initial.new_page()
             page.goto(url)
             assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
-            expect(page.locator(".connection-note")).to_contain_text("収録時の発言")
+            room_labels(page)
             initial.close()
             print("Initial HTML PASS", flush=True)
         for width in ([320, 375, 1280] if args.unit == "all" else [375, 1280]):

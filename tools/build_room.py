@@ -14,6 +14,8 @@ BASE_PAGE = "page-85ca1bae30425368.js"
 BASE_STYLE = "c5594f4971dbb2e1.css"
 PREFIX = "/reona-room/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
+VIDEO_LABEL = "特典会でもらった言葉"
+EXPRESSION_HEADING = "表情を選択"
 
 
 def sub_once(text, before, after):
@@ -74,12 +76,19 @@ def attribution(js, html):
     ]
     for before, after in changes:
         js = sub_once(js, before, after)
-    for before, after in [
-        ('セリフは全て創作です。', '「動画のセリフ」は収録時の発言です。ほかのセリフは創作です。'),
-        ('参考音声をもとにした合成音声です。', '読み上げには合成音声を使用しています。'),
+    source_note = f'「{VIDEO_LABEL}」は、制作者が特典会で受け取った動画を書き起こしたものです。ほかのセリフは創作です。'
+    voice_note = '読み上げには合成音声を使用しています。'
+    js = sub_once(js, 'セリフは全て創作です。', source_note)
+    js = sub_once(js, '参考音声をもとにした合成音声です。', voice_note)
+    js = sub_once(js, 'ひと息つく、そのとなり。', EXPRESSION_HEADING)
+    # Replace these elements by ID/class so a rebuild also updates previously generated HTML.
+    for element, content, closing in [
+        ('<p class="connection-note">', escape(source_note) + '<br/>' + escape(voice_note), '</p>'),
+        ('<h1 id="emotion-heading">', escape(EXPRESSION_HEADING), '</h1>'),
     ]:
-        js = sub_once(js, before, after)
-        html = html.replace(before, after)
+        html, count = re.subn(re.escape(element) + r'.*?' + re.escape(closing),
+                              lambda _: element + content + closing, html, flags=re.S)
+        assert count == 1
     return js, html
 
 
@@ -103,6 +112,7 @@ def build():
     js, html = wardrobe(js, html)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
+    dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
     video = json.loads((DATA / "video-lines.json").read_bytes())
     sources = json.loads((DATA / "video-sources.json").read_bytes())
     assert len({line["id"] for line in video}) == len(video)
@@ -112,7 +122,7 @@ def build():
     js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "(meetVoice!==undefined&&meetTopicReply(e))||extraRoomReply(e,H.current)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
-    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう", "動画のセリフ"]
+    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう", VIDEO_LABEL]
     js = sub_once(js, json.dumps(original_prompts, **COMPACT), json.dumps(prompts, **COMPACT))
     chips = "".join("<button>" + escape(prompt) + "</button>" for prompt in prompts)
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)

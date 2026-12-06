@@ -1,6 +1,7 @@
 // These tables are filled from the reviewed, UTF-8 source files at build time.
 const originalTopics = ORIGINAL_TOPICS.map(topic => ({...topic, match: new RegExp(topic.pattern, "u")}));
 const videoLines = VIDEO_LINES;
+const videoLabel = VIDEO_LABEL;
 const videoById = new Map(videoLines.map(line => [line.id, line]));
 
 // A direct request can visit the entire collection. In free text, use only
@@ -33,14 +34,14 @@ function sourceTime(seconds) {
 }
 
 function quoteCaption(line) {
-  return "動画のセリフ · " + line.source + " " + sourceTime(line.start) + "–" + sourceTime(line.end);
+  return videoLabel + " · " + line.source + " " + sourceTime(line.start) + "–" + sourceTime(line.end);
 }
 
 function extraRoomReply(message, memory) {
   const normalized = message.normalize("NFKC").replace(/\s+/gu, "");
   // Explicit requests for a gesture still go through the original gesture routes.
   if (/手を振|手振|照れて|うるうる|泣いて|むくれて|笑って/u.test(normalized)) return null;
-  if (/^(?:動画|ビデオ)の(?:セリフ|せりふ)(?:を?(?:聞かせて|おしえて|教えて))?[。!！]?$/u.test(normalized)) {
+  if (normalized === videoLabel || /^(?:動画|ビデオ)の(?:セリフ|せりふ)(?:を?(?:聞かせて|おしえて|教えて))?[。!！]?$/u.test(normalized)) {
     return quoteReply(chooseCareLine(memory, "video-collection", videoLines));
   }
   const cue = videoCues.find(([match]) => match.test(normalized));
