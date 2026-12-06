@@ -5,6 +5,8 @@ from base64 import b64encode
 import json
 from pathlib import Path
 import re
+from memory_layout import COLLECTIONS, apply_memory_layout
+from photo_pose import photo_pose
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -14,7 +16,7 @@ BASE_PAGE = "page-85ca1bae30425368.js"
 BASE_STYLE = "c5594f4971dbb2e1.css"
 PREFIX = "/reona-room/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
-VIDEO_LABEL = "特典会でもらった言葉"
+VIDEO_LABEL, CHEKI_LABEL = (label for _, label in COLLECTIONS)
 EXPRESSION_HEADING = "表情を選択"
 
 
@@ -76,7 +78,7 @@ def attribution(js, html):
     ]
     for before, after in changes:
         js = sub_once(js, before, after)
-    source_note = f'「{VIDEO_LABEL}」は、制作者が特典会で受け取った動画を書き起こしたものです。ほかのセリフは創作です。'
+    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ほかのセリフは創作です。'
     voice_note = '読み上げには合成音声を使用しています。'
     js = sub_once(js, 'セリフは全て創作です。', source_note)
     js = sub_once(js, '参考音声をもとにした合成音声です。', voice_note)
@@ -92,9 +94,9 @@ def attribution(js, html):
     return js, html
 
 
-def voice_bank(js, video):
+def voice_bank(js, messages):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
-    assert all(line["text"] in bank for line in video), "Missing audio for a transcribed message"
+    assert all(line["text"] in bank for line in messages), "Missing audio for a message in the collection"
     clips = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
@@ -114,6 +116,14 @@ def build():
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
+    dialogue = sub_once(dialogue, "CHEKI_LABEL", json.dumps(CHEKI_LABEL, **COMPACT))
+    cheki = json.loads((DATA / "cheki-lines.json").read_bytes())
+    assert cheki and len({line["id"] for line in cheki}) == len(cheki)
+    assert len({line["source"] for line in cheki}) == len(cheki)
+    assert all(line["text"].strip() and line["scene"].strip() for line in cheki)
+    assert all(line.get("lean", 0) in (-1, 0, 1) for line in cheki)
+    assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in cheki)
+    dialogue = sub_once(dialogue, "CHEKI_LINES", json.dumps(cheki, **COMPACT))
     video = json.loads((DATA / "video-lines.json").read_bytes())
     sources = json.loads((DATA / "video-sources.json").read_bytes())
     assert video and len({line["id"] for line in video}) == len(video)
@@ -127,14 +137,16 @@ def build():
     js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
-    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう", VIDEO_LABEL]
+    prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう"]
     js = sub_once(js, json.dumps(original_prompts, **COMPACT), json.dumps(prompts, **COMPACT))
     chips = "".join("<button>" + escape(prompt) + "</button>" for prompt in prompts)
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
     js, html = attribution(js, html)
-    js = voice_bank(js, video)
-    css = (STYLES / BASE_STYLE).read_text("utf8") + "\n" + (DATA / "wardrobe.css").read_text("utf8")
+    js, html = apply_memory_layout(js, html, sub_once)
+    js = photo_pose(js, sub_once)
+    js = voice_bank(js, video + cheki)
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

@@ -1,0 +1,69 @@
+"""Place the message collections and shared controls in the exported room."""
+import json
+import re
+
+
+COLLECTIONS = (("video", "動画メッセージ"), ("cheki", "チェキメッセージ"))
+HEADING = "特典会でもらった言葉"
+
+
+def memory_section():
+    buttons = "".join(
+        f'<button type="button"><i class="memory-icon {icon}" aria-hidden="true"></i>{label}</button>'
+        for icon, label in COLLECTIONS
+    )
+    html = (f'<section class="memory-section" aria-labelledby="memory-heading"><h2 id="memory-heading">{HEADING}</h2>'
+            f'<div class="memory-choices">{buttons}</div></section>')
+    choices = json.dumps(COLLECTIONS, ensure_ascii=False, separators=(",", ":"))
+    js = (
+        '(0,r.jsxs)("section",{className:"memory-section","aria-labelledby":"memory-heading",children:['
+        f'(0,r.jsx)("h2",{{id:"memory-heading",children:"{HEADING}"}}),'
+        '(0,r.jsx)("div",{className:"memory-choices",children:' + choices + '.map(([icon,label])=>'
+        '(0,r.jsxs)("button",{type:"button",onClick:()=>W(label),children:['
+        '(0,r.jsx)("i",{className:"memory-icon "+icon,"aria-hidden":true}),label]},icon))}),'
+        'activeQuote&&(0,r.jsxs)("div",{className:"memory-reading",children:['
+        '(0,r.jsx)("small",{children:quoteCaption(activeQuote)}),(0,r.jsx)("p",{children:activeQuote.text}),'
+        'activeQuote.kind==="cheki"&&(0,r.jsxs)("label",{className:"cheki-picker",children:['
+        '(0,r.jsx)("span",{children:"チェキを選ぶ"}),'
+        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>W("チェキ "+event.target.value),'
+        'children:chekiByNumber.map(card=>(0,r.jsx)("option",{value:card.source,'
+        'children:card.source+"　"+card.scene},card.source))})]})]})]})'
+    )
+    return js, html
+
+
+def apply_memory_layout(js, html, replace_once):
+    menu_js, menu_html = memory_section()
+    conversation = '(0,r.jsxs)("section",{className:"conversation-section"'
+    js = replace_once(js, conversation, menu_js + "," + conversation)
+
+    # Keep the switch, voice status and state handler shared with full-screen mode.
+    start = js.index('(0,r.jsxs)("div",{className:"voice-row"')
+    end = js.index('(0,r.jsxs)("p",{className:"connection-note"', start)
+    audio = js[start:end].removesuffix(",")
+    js = js[:start] + js[end:]
+    layout = ']}),(0,r.jsxs)("div",{className:"room-layout"'
+    js = replace_once(js, layout, ',(0,r.jsxs)("div",{className:"room-audio",children:[' + audio + ']})' + layout)
+
+    js = replace_once(js, ',C&&!N&&!visualOnly&&renderMeet()', '')
+    controls_end = ']})]}),N&&railVisible'
+    offline = '(0,r.jsx)("button",{type:"button",className:"meet-trigger",disabled:true,"aria-haspopup":"dialog",children:"特典会モード"})'
+    js = replace_once(js, controls_end, ',!N&&!visualOnly&&(0,r.jsx)("div",{className:"meet-entry",children:C?renderMeet():' + offline + '})' + controls_end)
+
+    # The compact full-screen footer keeps the ticket accessible beside the chat input.
+    js = replace_once(js, 'C&&N&&!visualOnly&&renderMeet(),', '')
+    js = replace_once(js, 'N&&!visualOnly&&renderChatForm(true)',
+                      'N&&!visualOnly&&(0,r.jsxs)("div",{className:"focus-interactions",children:[C&&renderMeet(),renderChatForm(true)]})')
+    js = replace_once(js, 'className: "meet-trigger", type: "button",',
+                      'className: "meet-trigger", type: "button", "aria-label": "特典会モード", title: "特典会モード",')
+
+    # The project rebuilds its current HTML export. Reuse the already-moved markup on a second build.
+    if '<section class="memory-section"' not in html:
+        audio_html = re.search(r'<div class="voice-row">.*?</button>.*?</div>', html, re.S)
+        if not audio_html:
+            raise ValueError("Missing audio control in the initial HTML")
+        html = replace_once(html, audio_html[0], '')
+        html = replace_once(html, '</header>', '<div class="room-audio">' + audio_html[0] + '</div></header>')
+        html = replace_once(html, '<section class="conversation-section"', menu_html + '<section class="conversation-section"')
+        html = replace_once(html, '</aside>', '<div class="meet-entry"><button type="button" class="meet-trigger" disabled="" aria-haspopup="dialog">特典会モード</button></div></aside>')
+    return js, html

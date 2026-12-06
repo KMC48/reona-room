@@ -8,7 +8,9 @@ from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
 
 ROOT = Path(__file__).resolve().parents[1]
-QUOTE_LABEL = "特典会でもらった言葉"
+COLLECTION_HEADING = "特典会でもらった言葉"
+QUOTE_LABEL = "動画メッセージ"
+CHEKI_LABEL = "チェキメッセージ"
 
 
 def choose(page, key):
@@ -41,11 +43,19 @@ def send(page, words):
 
 def room_labels(page):
     expect(page.get_by_role("heading", name="表情を選択", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name=QUOTE_LABEL, exact=True)).to_be_visible()
+    section = page.get_by_role("region", name=COLLECTION_HEADING, exact=True)
+    expect(section.get_by_role("heading", name=COLLECTION_HEADING, exact=True)).to_be_visible()
+    for label in (QUOTE_LABEL, CHEKI_LABEL):
+        expect(section.get_by_role("button", name=label, exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
+    expect(page.locator(".memory-section + .conversation-section h2")).to_have_text("ひとこと会話")
+    expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
+    expect(page.locator(".control-panel > :last-child").get_by_role("button", name="特典会モード")).to_be_visible()
+    expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
     expect(page.get_by_role("button", name="動画のセリフ", exact=True)).to_have_count(0)
     note = page.locator(".connection-note")
-    expect(note).to_contain_text(re.compile("制作者が特典会で受け取った動画を書き起こし"))
-    expect(note).to_contain_text("ほかのセリフは創作です")
+    for word in ("動画", "チェキ", "創作", "合成音声"):
+        expect(note).to_contain_text(word)
 
 
 def originals(page):
@@ -65,6 +75,9 @@ def originals(page):
 
 
 def quote_caption(line):
+    if line["source"].startswith("C"):
+        return f'{CHEKI_LABEL} · {line["scene"]}（{line["source"]}）'
+
     def stamp(seconds):
         tenths = int(seconds * 10 + 0.5)
         minutes, remainder = divmod(tenths, 600)
@@ -79,6 +92,19 @@ def check_bubble(page, line):
     expect(bubble.locator("p")).to_have_attribute("aria-label", line["text"])
     expect(bubble.locator(".quote-source")).to_have_text(quote_caption(line))
     return bubble
+
+
+def check_collection_item(page, label, line):
+    page.get_by_role("button", name=label, exact=True).click()
+    caption = quote_caption(line)
+    for component in (page.locator(".memory-reading"), page.locator(".chat-message.assistant").last):
+        expect(component.locator("p")).to_have_text(line["text"])
+        expect(component.locator("small")).to_have_text(caption)
+    if label == CHEKI_LABEL:
+        expressions = {"neutral": "いつもの", "happy": "笑う", "shy": "照れる", "wave": "手を振る"}
+        active = page.locator('.emotion-grid button[aria-pressed="true"] span')
+        expect(active).to_have_text(expressions[line["emotion"]])
+    return check_bubble(page, line)
 
 
 def check_wrapping(bubble):
@@ -128,27 +154,46 @@ def check_phone_scroll(page, transcript, reply_selector):
 def quotations(page):
     room_labels(page)
     lines = json.loads((ROOT / "room/video-lines.json").read_bytes())
+    cheki = json.loads((ROOT / "room/cheki-lines.json").read_bytes())
+    assert len(lines) == 11
+    assert len(cheki) == len({line["id"] for line in cheki}) == 79
     first, _, guest_seats = lines[:3]
     assert [line["id"] for line in lines[:3]] == ["memory-v04", "memory-v06-b", "memory-v11"]
     assert quote_caption(guest_seats).endswith("（V11 0:24.5–0:34.8）")
     longest = max(lines, key=lambda line: len(line["text"]))
-    history_reply = page.locator(".chat-message.assistant").last
-    for line in lines + [first]:
-        page.get_by_role("button", name=QUOTE_LABEL, exact=True).click()
-        expect(history_reply.locator("p")).to_have_text(line["text"])
-        expect(history_reply.locator("small")).to_have_text(quote_caption(line))
-        bubble = check_bubble(page, line)
-        if line == longest:
-            check_wrapping(bubble)
+    for index, card in enumerate(cheki):
+        check_collection_item(page, CHEKI_LABEL, card)
+        if index < len(lines):
+            line = lines[index]
+            bubble = check_collection_item(page, QUOTE_LABEL, line)
+            if line == longest:
+                check_wrapping(bubble)
+    check_collection_item(page, CHEKI_LABEL, cheki[0])
+    picker = page.get_by_role("combobox", name="チェキを選ぶ", exact=True)
+    expect(picker).to_have_value(cheki[0]["source"])
+    by_number = sorted(cheki, key=lambda card: int(card["source"][1:]))
+    assert picker.locator("option").all_text_contents() == [card["source"] + "　" + card["scene"] for card in by_number]
+    assert picker.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
+    wave_index = next(i for i, card in enumerate(cheki) if card["source"] == "C58")
+    picker.select_option("C58")
+    check_bubble(page, cheki[wave_index])
+    expect(picker).to_have_value("C58")
+    expect(page.locator('.emotion-grid button[aria-pressed="true"] span')).to_have_text("手を振る")
+    check_collection_item(page, QUOTE_LABEL, first)
+    expect(picker).to_have_count(0)
+    check_collection_item(page, CHEKI_LABEL, cheki[(wave_index + 1) % len(cheki)])
     check_phone_scroll(page, page.locator(".chat-history"), ".chat-message.assistant p")
     legacy_reply = send(page, "動画のセリフ")
     expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
     expect(legacy_reply.locator("small")).to_have_text(quote_caption(lines[1]))
+    old_label = send(page, COLLECTION_HEADING)
+    expect(old_label.locator("small")).to_have_text(quote_caption(guest_seats))
     reply = send(page, "関係者席の思い出")
     expect(reply.locator("p")).to_have_text(guest_seats["text"])
     expect(reply.locator("small")).to_have_text(quote_caption(guest_seats))
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
+    expect(page.locator(".memory-reading")).to_have_count(0)
     page.reload(wait_until="domcontentloaded")
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
@@ -158,7 +203,8 @@ def quotations(page):
     field = dialog.get_by_role("textbox", name="特典会のメッセージ")
     reunion = next(line for line in lines if line["source"] == "V10")
     exchanges = dialog.locator(".meet-exchange")
-    prompts = [(QUOTE_LABEL, line) for line in lines[:3]]
+    prompts = [(CHEKI_LABEL, cheki[0]), (QUOTE_LABEL, first), (CHEKI_LABEL, cheki[1]),
+               (QUOTE_LABEL, lines[1]), (QUOTE_LABEL, guest_seats)]
     prompts.extend([("関係者席の思い出", guest_seats), ("久しぶりのチェキ会", reunion)])
     for index, (prompt, line) in enumerate(prompts, 1):
         field.fill(prompt)
@@ -179,7 +225,8 @@ def voice(page):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
     daily = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
-    texts = [s for t in daily for s in t["lines"]] + [q["text"] for q in quotes]
+    cheki = json.loads((ROOT / "room/cheki-lines.json").read_bytes())
+    texts = [s for t in daily for s in t["lines"]] + [q["text"] for q in quotes + cheki]
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
     rows = [bank[text] for text in texts]
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
@@ -198,19 +245,37 @@ def voice(page):
     page.evaluate("""() => {
       const play = HTMLMediaElement.prototype.play;
       window.playedClips = [];
+      window.playAttempts = 0;
       HTMLMediaElement.prototype.play = function() {
+        window.playAttempts++;
+        window.lastVoicePlayer = this;
         this.addEventListener('playing', () => window.playedClips.push(this.currentSrc), {once:true});
         return play.call(this);
       };
     }""")
-    page.locator("#voice-toggle").click()
-    for prompt, wanted in [("おはよう", daily[1]["lines"][0])] + [(QUOTE_LABEL, q["text"]) for q in quotes]:
+    switch = page.locator("header").get_by_role("switch", name="キャラクター音声")
+    switch.click()
+    expect(switch).to_be_checked()
+    prompts = [("おはよう", daily[1]["lines"][0])]
+    prompts.extend((QUOTE_LABEL, line["text"]) for line in quotes)
+    prompts.extend((CHEKI_LABEL, line["text"]) for line in cheki)
+    for prompt, wanted in prompts:
         expect(send(page, prompt).locator("p")).to_have_text(wanted)
         page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))", arg=bank[wanted]["file"])
-    page.locator("#voice-toggle").click()
+    assert page.evaluate("!lastVoicePlayer.paused")
+    switch.click()
+    expect(switch).not_to_be_checked()
+    page.wait_for_function("lastVoicePlayer.paused && !lastVoicePlayer.hasAttribute('src')")
+    before = page.evaluate("playAttempts")
+    check_collection_item(page, CHEKI_LABEL, cheki[0])
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    assert page.evaluate("playAttempts") == before, "A muted cheki must not start another clip"
 
 
 def room_controls(page):
+    voice_switch = page.locator(".room-header").get_by_role("switch", name="キャラクター音声")
+    voice_switch.click()
+    expect(voice_switch).to_be_checked()
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     assert page.locator(".stage-top").evaluate("""bar => {
       const visible = [...bar.querySelectorAll(':scope > fieldset, :scope > button, .room-display-trigger')]
@@ -220,6 +285,7 @@ def room_controls(page):
     page.get_by_role("button", name="全画面表示にする").click()
     expect(page.get_by_role("button", name="全画面表示を終了")).to_be_visible()
     assert page.evaluate("!!document.fullscreenElement")
+    page.get_by_role("button", name="音声をオフにする").click()
     page.get_by_role("button", name="音声をオンにする").click()
     page.get_by_role("button", name="音声をオフにする").click()
     settings = page.get_by_role("button", name="背景設定")
@@ -235,6 +301,16 @@ def room_controls(page):
     page.get_by_role("button", name="キャラクターのみ表示", exact=True).click()
     expect(page.locator(".dialogue-bubble")).to_be_hidden()
     page.get_by_role("button", name="キャラクターのみの表示を終了").click()
+    footer = page.locator(".focus-interactions")
+    ticket = footer.get_by_role("button", name="特典会モード", exact=True)
+    chat = footer.get_by_role("textbox")
+    ticket_box = ticket.bounding_box()
+    chat_box = chat.bounding_box()
+    assert ticket_box["x"] + ticket_box["width"] <= chat_box["x"] + 1
+    assert ticket_box["y"] > page.viewport_size["height"] / 2
+    ticket.click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.get_by_role("button", name="特典会モードを閉じる").click()
     field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
     field.fill(QUOTE_LABEL)
     field.press("Enter")
@@ -244,6 +320,10 @@ def room_controls(page):
     field.press("Enter")
     reunion = next(line for line in lines if line["source"] == "V10")
     check_wrapping(check_bubble(page, reunion))
+    cheki = json.loads((ROOT / "room/cheki-lines.json").read_bytes())
+    field.fill(CHEKI_LABEL)
+    field.press("Enter")
+    check_bubble(page, cheki[0])
     choose(page, "stage")
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
     field.fill("アンコール！")
@@ -253,6 +333,7 @@ def room_controls(page):
     if page.get_by_role("button", name="通常表示に戻す").is_visible():
         page.get_by_role("button", name="通常表示に戻す").click()
     expect(page.get_by_role("heading", name="ひとこと会話")).to_be_visible()
+    expect(voice_switch).not_to_be_checked()
 
 
 def main():

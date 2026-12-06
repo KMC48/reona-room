@@ -2,6 +2,9 @@
 const originalTopics = ORIGINAL_TOPICS.map(topic => ({...topic, match: new RegExp(topic.pattern, "u")}));
 const videoLines = VIDEO_LINES;
 const videoLabel = VIDEO_LABEL;
+const chekiLines = CHEKI_LINES.map(line => ({...line, kind: "cheki"}));
+const chekiByNumber = [...chekiLines].sort((a, b) => Number(a.source.slice(1)) - Number(b.source.slice(1)));
+const chekiLabel = CHEKI_LABEL;
 // Free-text replies use the same continuous passages as the collection.
 const videoCues = videoLines.map(line => ({
   match: new RegExp(line.cue, "u"), line
@@ -17,6 +20,7 @@ function sourceTime(seconds) {
 }
 
 function quoteCaption(line) {
+  if (line.kind === "cheki") return chekiLabel + " · " + line.scene + "（" + line.source + "）";
   return videoLabel + " · " + line.scene + "（" + line.source + " " + sourceTime(line.start) + "–" + sourceTime(line.end) + "）";
 }
 
@@ -24,7 +28,17 @@ function extraRoomReply(message, memory, inMeet) {
   const normalized = message.normalize("NFKC").replace(/\s+/gu, "");
   // Explicit requests for a gesture still go through the original gesture routes.
   if (/手を振|手振|照れて|うるうる|泣いて|むくれて|笑って/u.test(normalized)) return null;
-  if (normalized === videoLabel || /^(?:動画|ビデオ)の(?:セリフ|せりふ)(?:を?(?:聞かせて|おしえて|教えて))?[。!！]?$/u.test(normalized)) {
+  const chekiNumber = /^(?:チェキ)?(C\d{2})$/iu.exec(normalized);
+  if (normalized === chekiLabel || chekiNumber) {
+    const index = chekiNumber
+      ? chekiLines.findIndex(line => line.source === chekiNumber[1].toUpperCase())
+      : (memory.nextChekiIndex ?? 0);
+    if (index >= 0) {
+      memory.nextChekiIndex = (index + 1) % chekiLines.length;
+      return quoteReply(chekiLines[index]);
+    }
+  }
+  if (normalized === videoLabel || normalized === "特典会でもらった言葉" || /^(?:動画|ビデオ)の(?:セリフ|せりふ)(?:を?(?:聞かせて|おしえて|教えて))?[。!！]?$/u.test(normalized)) {
     return quoteReply(chooseCareLine(memory, "video-collection", videoLines));
   }
   const matches = videoCues.filter(({line, match}) => line.scene === normalized || match.test(normalized)).map(cue => cue.line);
