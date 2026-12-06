@@ -1,5 +1,7 @@
 // These tables are filled from the reviewed, UTF-8 source files at build time.
 const originalTopics = ORIGINAL_TOPICS.map(topic => ({...topic, match: new RegExp(topic.pattern, "u")}));
+const expressionReplies = Object.fromEntries(Object.entries(EXPRESSION_LINES)
+  .map(([emotion, additions]) => [emotion, [...additions, ..._[emotion]]]));
 const videoLines = VIDEO_LINES;
 const videoLabel = VIDEO_LABEL;
 const chekiLines = CHEKI_LINES.map(line => ({...line, kind: "cheki"}));

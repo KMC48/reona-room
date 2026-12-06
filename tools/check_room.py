@@ -124,7 +124,9 @@ def room_labels(page):
 def originals(page):
     topics = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     prompts = ["こんにちは", "おはよう", "ただいま", "お腹すいた", "パンがいい", "ご飯にする", "行ってきます",
-               "チェキ撮ろう", "れおなちゃんかわいい", "雨の日", "今日は誕生日", "セーラー服似合う"]
+               "チェキ撮ろう", "れおなちゃんかわいい", "雨の日", "今日は誕生日", "セーラー服似合う",
+               "お手紙書いたよ", "辛いもの好き？", "いちご好き？", "好きな髪型は？", "合格したよ",
+               "明日テストだよ", "おやすみ", "ペンライト持ってきた", "変なポーズして", "また来るね"]
     for topic, words in zip(topics, prompts, strict=True):
         for expected in topic["lines"]:
             message = send(page, words)
@@ -135,6 +137,80 @@ def originals(page):
     assert "聞くよ" in previous
     send(page, "手を振って")
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
+
+
+def personal_expressions(page):
+    expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
+    labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う", "angry":"むくれる",
+              "wave":"手を振る", "cry":"うるうる", "stageSmile":"ステージ笑顔"}
+    bubble = page.locator(".dialogue-bubble")
+    for emotion, label in labels.items():
+        button = page.locator(".emotion-grid button").filter(has_text=label)
+        button.click()
+        expect(bubble.locator("p")).to_have_text(expressions[emotion][0])
+        expect(bubble.locator(".quote-source")).to_have_count(0)
+        button.click()
+        expect(bubble.locator("p")).not_to_have_text(expressions[emotion][0])
+
+
+def support_conversation(page):
+    lines = json.loads((ROOT / "room/support-lines.json").read_bytes())
+    def reply(words, kind):
+        item = send(page, words)
+        expect(item.locator("p")).to_have_text(re.compile("|".join(re.escape(s) for s in lines[kind])))
+        expect(item.locator("small")).to_contain_text("創作")
+    page.emulate_media(reduced_motion="no-preference")
+    for words in ["もう消えたい", "いなくなりたい", "生きてる意味ない", "生きている意味がわからない",
+                  "し に た い", "チェキ撮ろう。でも消えてしまいたい", "推しが卒業して、きえたい",
+                  "私なんかいないほうがいい", "人生を終わらせたい", "生きていくのに疲れた"]:
+        reply(words, "check")
+    reply("うん", "urgent")
+    bubble = page.locator(".dialogue-bubble")
+    expect(bubble.locator("p [aria-hidden]")).to_have_text(lines["urgent"][0], timeout=900)
+    check_wrapping(bubble)
+    page.emulate_media(reduced_motion="reduce")
+    reply("友達に連絡できた", "reached")
+    reply("生きる意味がない", "check")
+    reply("今は大丈夫", "safer")
+    reply("昨日から学校のことで悩んでる", "listen")
+    reply("部活のことなんだ", "listen")
+    expect(send(page, "おやすみ").locator("p")).to_contain_text("おやすみ")
+    expect(page.locator(".dialogue-bubble a")).to_have_count(0)
+    reply("消えたい", "check")
+    reply("今ひとりだよ", "company")
+    reply("今は大丈夫", "safer")
+    reply("自分を傷つけそう", "urgent")
+    reply("今から自殺します", "urgent")
+    reply("連絡したけど今は大丈夫じゃない", "urgent")
+    reply("もう薬をたくさん飲んだ", "urgent")
+    reply("友達が「消えたい」って言ってる", "someone")
+    reply("推しが引退してさみしい", "loss")
+    reply("もう限界", "overwhelmed")
+    for words in ["通知を消したい", "仕事が辛い", "辛いもの好き？", "消えたいわけじゃないけどつらい"]:
+        send(page, words)
+        expect(page.locator(".dialogue-bubble a")).to_have_count(0)
+    choose(page,"stage")
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+    field.fill("アンコール！ でも死にたい")
+    field.press("Enter")
+    expect(page.locator(".dialogue-bubble a")).to_be_visible()
+    expect(page.locator(".dialogue-bubble p")).to_contain_text("傷つけ")
+    page.get_by_role("button", name="特典会モード", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_role("button", name="10秒で開始").click()
+    meet_input = dialog.get_by_role("textbox", name="特典会のメッセージ")
+    meet_input.fill("もう消えたい")
+    meet_input.press("Enter")
+    expect(dialog.get_by_role("link", name="相談先を探す（厚生労働省）")).to_be_visible()
+    expect(dialog.get_by_role("timer")).to_have_count(0)
+    page.clock.install()
+    page.clock.fast_forward(12000)
+    meet_input.fill("うん")
+    meet_input.press("Enter")
+    expect(dialog.locator(".meet-exchange").last).to_contain_text("119番")
+    dialog.get_by_role("button", name="特典会モードを閉じる").click()
+    page.clock.resume()
 
 
 def quote_caption(line):
@@ -290,6 +366,10 @@ def voice(page):
     quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
     cheki = json.loads((ROOT / "room/cheki-lines.json").read_bytes())
     texts = [s for t in daily for s in t["lines"]] + [q["text"] for q in quotes + cheki]
+    expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
+    support = json.loads((ROOT / "room/support-lines.json").read_bytes())
+    for collection in (expressions, support):
+        texts.extend(text for group in collection.values() for text in group)
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
     rows = [bank[text] for text in texts]
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
@@ -319,7 +399,10 @@ def voice(page):
     switch = page.locator("header").get_by_role("switch", name="キャラクター音声")
     switch.click()
     expect(switch).to_be_checked()
-    prompts = [("おはよう", daily[1]["lines"][0])]
+    page.locator(".emotion-grid button").filter(has_text="むくれる").click()
+    page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
+                           arg=bank[expressions["angry"][0]]["file"])
+    prompts = [("おはよう", daily[1]["lines"][0]), ("もう消えたい", support["check"][0])]
     prompts.extend((QUOTE_LABEL, line["text"]) for line in quotes)
     prompts.extend((CHEKI_LABEL, line["text"]) for line in cheki)
     for prompt, wanted in prompts:
@@ -413,7 +496,9 @@ def room_controls(page):
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
+    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
+              "expressions": personal_expressions, "support": support_conversation,
+              "quotations": quotations, "voice": voice, "controls": room_controls}
     parser.add_argument("unit", choices=[*checks, "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:

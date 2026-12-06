@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from memory_layout import COLLECTIONS, apply_memory_layout
 from photo_pose import photo_pose
+from support_dialogue import install as install_support_dialogue
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -96,7 +97,7 @@ def attribution(js, html):
     ]
     for before, after in changes:
         js = sub_once(js, before, after)
-    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ほかのセリフは創作です。'
+    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ひとこと会話や表情のセリフは創作です。一部に、特典会の言葉やSNSの投稿からヒントをもらっています。'
     voice_note = '読み上げには合成音声を使用しています。'
     js = sub_once(js, 'セリフは全て創作です。', source_note)
     js = sub_once(js, '参考音声をもとにした合成音声です。', voice_note)
@@ -112,9 +113,10 @@ def attribution(js, html):
     return js, html
 
 
-def voice_bank(js, messages):
+def voice_bank(js, required_texts):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
-    assert all(line["text"] in bank for line in messages), "Missing audio for a message in the collection"
+    missing = required_texts - bank.keys()
+    assert not missing, f"Missing voice recordings: {sorted(missing)}"
     clips = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
@@ -132,7 +134,11 @@ def build():
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
     js, html = wardrobe(js, html)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
+    expressions = json.loads((DATA / "expression-dialogue.json").read_bytes())
+    support = json.loads((DATA / "support-lines.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
+    dialogue = sub_once(dialogue, "EXPRESSION_LINES", json.dumps(expressions, **COMPACT))
+    dialogue += "\n" + sub_once((DATA / "support-dialogue.js").read_text("utf8"), "SUPPORT_LINES", json.dumps(support, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
     dialogue = sub_once(dialogue, "CHEKI_LABEL", json.dumps(CHEKI_LABEL, **COMPACT))
     cheki = json.loads((DATA / "cheki-lines.json").read_bytes())
@@ -163,9 +169,14 @@ def build():
     html, count = re.subn(r'<div class="suggestions">.*?</div>', lambda _: '<div class="suggestions">' + chips + '</div>', html, count=1)
     assert count == 1
     js, html = attribution(js, html)
+    js = install_support_dialogue(js, sub_once)
     js, html = apply_memory_layout(js, html, sub_once)
     js = photo_pose(js, sub_once)
-    js = voice_bank(js, video + cheki)
+    required = {line["text"] for line in video + cheki}
+    required.update(text for topic in topics for text in topic["lines"])
+    for collection in (expressions, support):
+        required.update(text for group in collection.values() for text in group)
+    js = voice_bank(js, required)
     css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
