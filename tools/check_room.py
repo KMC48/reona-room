@@ -143,16 +143,6 @@ def check_wrapping(bubble):
     }"""), "The long quote must wrap on a phone and remain readable to its last line"
 
 
-def check_page_log(page):
-    log = page.locator(".chat-history")
-    assert log.evaluate("""box => getComputedStyle(box).overflowY === 'visible' && box.scrollHeight <= box.clientHeight + 1
-      && box.querySelectorAll('.chat-message').length > 6"""), "The chat log must grow with the page, not scroll in a box"
-    assert page.evaluate("""() => {
-      const form = document.querySelector('.conversation-section .chat-form').getBoundingClientRect();
-      return form.top >= 0 && form.bottom <= innerHeight + 1;
-    }"""), "After a reply the input must be in view"
-
-
 def check_phone_scroll(page, transcript, reply_selector):
     if page.viewport_size["width"] > 375:
         return
@@ -205,8 +195,9 @@ def quotations(page):
     check_collection_item(page, QUOTE_LABEL, first)
     expect(picker).to_have_count(0)
     check_collection_item(page, CHEKI_LABEL, cheki[(wave_index + 1) % len(cheki)])
-    page.wait_for_timeout(700)  # let the smooth scroll to the input finish
-    check_page_log(page)
+    check_phone_scroll(page, page.locator(".chat-history"), ".chat-message.assistant p")
+    # The box keeps every retained message (up to 15), not only the latest 6, for reading back.
+    assert page.locator(".chat-history .chat-message").count() > 6
     legacy_reply = send(page, "動画のセリフ")
     expect(legacy_reply.locator("p")).to_have_text(lines[1]["text"])
     expect(legacy_reply.locator("small")).to_have_text(quote_caption(lines[1]))

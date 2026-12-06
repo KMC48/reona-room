@@ -1,8 +1,4 @@
-/* The conversation log grows with the page instead of scrolling inside its own box. */
-.chat-history {
-  max-height: none;
-  overflow: visible;
-}
+/* The conversation log keeps scrolling inside its own box (decided 2026-12-06). */
 
 /* Readable on a phone: text people need to read is at least 12px and at least 4.5:1 against the paper.
    The faint "Reona" / "A LITTLE MOMENT" watermark and the logo star stay as decoration. */

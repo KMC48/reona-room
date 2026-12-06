@@ -47,11 +47,9 @@ def room_ux(js, sub_once):
          "function changeMeetOpen(open) {\n  setMeetOpen(open);\n  if (open) {\n"
          "    if (!N) roomNode.current?.querySelector(\".stage\")?.scrollIntoView({block:\"start\","
          "behavior:matchMedia(\"(prefers-reduced-motion: reduce)\").matches?\"auto\":\"smooth\"});"),
-        # The log scrolls with the page: show every kept message and bring the input into view.
+        # The log keeps scrolling inside its box (decided 2026-12-06), but shows every kept message
+        # (the latest 15) so visitors can scroll back further than 6.
         ('U.slice(-6).map(', 'U.map('),
-        ('X.current?.scrollIntoView({block:"nearest",behavior:"smooth"})',
-         '(X.current?.closest(".conversation-section")?.querySelector(".chat-form")??X.current)'
-         '?.scrollIntoView({block:"nearest",behavior:"smooth"})'),
     ):
         js = sub_once(js, before, after)
     return js
