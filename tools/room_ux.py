@@ -45,6 +45,44 @@ def room_ux(js, sub_once):
         # The log keeps scrolling inside its box (decided 2026-12-06), but shows every kept message
         # (the latest 15) so visitors can scroll back further than 6.
         ('U.slice(-6).map(', 'U.map('),
+        # Expanded view: the video and cheki messages sit behind one button beside the ticket.
+        ("const renderChatForm=",
+         "const [memoryOpen,setMemoryOpen]=(0,n.useState)(false);\n"
+         "const memoryNode=(0,n.useRef)(null);\n"
+         "(0,n.useEffect)(()=>{\n"
+         "  if(!memoryOpen)return;\n"
+         "  const close=event=>{memoryNode.current?.contains(event.target)||setMemoryOpen(false);};\n"
+         "  document.addEventListener(\"pointerdown\",close);\n"
+         "  return()=>document.removeEventListener(\"pointerdown\",close);\n"
+         "},[memoryOpen]);\n"
+         "(0,n.useEffect)(()=>{N||setMemoryOpen(false);},[N]);\n"
+         "function renderFocusMemories(){\n"
+         "  const choose=(text,label)=>{setMemoryOpen(false);W(text,undefined,label);};\n"
+         "  return (0,r.jsxs)(\"div\",{className:\"focus-memories\",ref:memoryNode,"
+         "onKeyDown:event=>{if(event.key===\"Escape\"&&memoryOpen){event.stopPropagation();setMemoryOpen(false);"
+         "memoryNode.current?.querySelector(\".focus-memory-toggle\")?.focus();}},children:["
+         "(0,r.jsxs)(\"button\",{type:\"button\",className:\"focus-memory-toggle\",\"aria-label\":\"特典会でもらった言葉\","
+         "title:\"特典会でもらった言葉\",\"aria-expanded\":memoryOpen,\"aria-controls\":\"focus-memory-list\","
+         "onClick:()=>{setMemoryOpen(open=>!open);setRailOpen(false);},children:["
+         "(0,r.jsx)(\"i\",{className:\"memory-icon video\",\"aria-hidden\":true}),"
+         "(0,r.jsx)(\"span\",{children:\"もらった言葉\"})]}),"
+         "memoryOpen&&(0,r.jsxs)(\"div\",{id:\"focus-memory-list\",className:\"focus-memory-list\",role:\"group\","
+         "\"aria-label\":\"特典会でもらった言葉\",children:["
+         "[[\"video\",\"動画メッセージ\"],[\"cheki\",\"チェキメッセージ\"]].map(([icon,label])=>"
+         "(0,r.jsxs)(\"button\",{type:\"button\",onClick:()=>choose(label,false),children:["
+         "(0,r.jsx)(\"i\",{className:\"memory-icon \"+icon,\"aria-hidden\":true}),label]},icon)),"
+         "(0,r.jsxs)(\"label\",{className:\"cheki-picker\",children:[(0,r.jsx)(\"span\",{children:\"チェキを日付で選ぶ\"}),"
+         "(0,r.jsxs)(\"select\",{\"aria-label\":\"チェキを日付で選ぶ\",value:\"\",onChange:event=>{"
+         "const choice=event.currentTarget.selectedOptions[0];choice.value&&choose(\"チェキ \"+choice.value,\"チェキ · \"+choice.label);},"
+         "children:[(0,r.jsx)(\"option\",{value:\"\",children:\"選んでください\"}),"
+         "...chekiByDate.map(card=>(0,r.jsx)(\"option\",{value:card.source,children:card.dateLabel+\"　\"+card.scene},card.source))]})]})]})]});\n"
+         "}\n"
+         "const renderChatForm="),
+        ('children:[C&&renderMeet(),renderChatForm(true),',
+         'children:[C&&renderMeet(),renderFocusMemories(),renderChatForm(true),'),
+        # Opening the expression list closes the memories menu.
+        ('onClick:()=>setRailOpen(open=>!open),children:"表情 · "',
+         'onClick:()=>{setRailOpen(open=>!open);setMemoryOpen(false);},children:"表情 · "'),
     ):
         js = sub_once(js, before, after)
     return js

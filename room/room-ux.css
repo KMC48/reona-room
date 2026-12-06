@@ -93,3 +93,95 @@
     bottom: auto;
   }
 }
+
+/* Phones keep the message field docked at the bottom, so the stage bubble drops its own
+   "talk to her" button and stays small enough to show more of her (2026-12-07). */
+@media (max-width: 740px), (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
+  .stage .conversation-start { display: none; }
+  .stage .dialogue-bubble:has(.conversation-start) { min-height: 0; }
+}
+@media (max-width: 740px) {
+  .stage:has(.conversation-start) .character-name { bottom: 150px; }
+}
+
+/* Expanded view: the video and cheki messages open from one button beside the ticket. */
+.room-focus .focus-memories {
+  /* The menu is placed against the whole bottom bar so it stays on screen on narrow phones. */
+  position: static;
+  flex: none;
+  display: flex;
+}
+.room-focus .focus-memory-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 1px solid #bc9c96;
+  border-radius: 24px;
+  background: #fffaf3f5;
+  color: #793f50;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.room-focus .focus-memory-toggle:hover { background: #f5e8e5; }
+.room-focus .focus-memory-toggle[aria-expanded=true] {
+  color: #fff;
+  border-color: #754452;
+  background: #754452;
+}
+.room-focus .focus-memory-list {
+  position: absolute;
+  z-index: 22;
+  bottom: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  width: min(330px, 100%);
+  padding: 8px;
+  border: 1px solid #dccbbb;
+  border-radius: 12px;
+  background: #fffdf8f7;
+  box-shadow: 0 8px 28px #51392933;
+}
+.room-focus .focus-memory-list > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e0cfc4;
+  border-radius: 8px;
+  background: #fffaf4;
+  color: #704952;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.room-focus .focus-memory-list > button:hover { background: #f4e8df; }
+.room-focus .focus-memory-list .cheki-picker { margin-top: 2px; }
+.room-focus .focus-memory-list .cheki-picker select { width: 100%; }
+.room-focus .focus-memory-toggle:focus-visible,
+.room-focus .focus-memory-list button:focus-visible {
+  outline: 2px solid #86505a;
+  outline-offset: 2px;
+}
+.room-meeting .focus-memories { display: none; }
+/* Touch screens move the bar to the top while typing; keep only the field there. */
+@media (pointer: coarse) {
+  .room-typing .focus-memories { display: none; }
+}
+@media (max-width: 560px) {
+  .room-focus .focus-memory-toggle {
+    flex: 0 0 44px;
+    padding: 0;
+    border-radius: 10px;
+  }
+  .room-focus .focus-memory-toggle > span { display: none; }
+}

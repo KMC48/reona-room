@@ -126,7 +126,9 @@ def room_labels(page):
         expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
     expect(page.locator(".control-panel > .conversation-section:first-child #conversation-heading")).to_have_text("ひとこと会話")
     expect(page.locator(".conversation-section + .memory-section #memory-heading")).to_have_text(COLLECTION_HEADING)
-    expect(page.get_by_role("button", name="れおなに話しかける", exact=True)).to_be_visible()
+    # Phones use the docked field instead of a second button in the stage bubble.
+    start = page.get_by_role("button", name="れおなに話しかける", exact=True)
+    expect(start).to_be_visible() if page.viewport_size["width"] > 740 else expect(start).to_be_hidden()
     expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
     expect(page.locator(".control-panel > :last-child").get_by_role("button", name="特典会モード")).to_be_visible()
     expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
@@ -552,6 +554,7 @@ def room_controls(page):
     field.fill(CHEKI_LABEL)
     field.press("Enter")
     check_bubble(page, cheki[0])
+    check_focus_memories(page, cheki)
     choose(page, "stage")
     expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("ステージ衣装"))
     field.fill("アンコール！")
@@ -564,6 +567,30 @@ def room_controls(page):
     expect(voice_switch).not_to_be_checked()
 
 
+def check_focus_memories(page, cheki):
+    """Full screen keeps the video and cheki messages one tap away, beside the ticket."""
+    toggle = page.locator(".focus-interactions").get_by_role("button", name="特典会でもらった言葉", exact=True)
+    menu = page.get_by_role("group", name="特典会でもらった言葉")
+    users = page.locator(".chat-message.user").count()
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    box = menu.bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 1, "The menu must stay on screen"
+    menu.get_by_role("button", name=QUOTE_LABEL, exact=True).click()
+    expect(menu).to_have_count(0)
+    expect(page.locator(".dialogue-bubble .quote-source")).to_contain_text(QUOTE_LABEL)
+    assert page.locator(".chat-message.user").count() <= users, "A message button is not the visitor's words"
+    toggle.click()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    expect(toggle).to_be_focused()
+    card = sorted(cheki, key=lambda line: (line["date"], line["source"]))[-1]
+    toggle.click()
+    menu.get_by_role("combobox", name="チェキを日付で選ぶ").select_option(card["source"])
+    expect(menu).to_have_count(0)
+    check_bubble(page, card)
+
+
 def touch_typing(page):
     """On a phone the keyboard may cover the bottom, so the field moves to the top while typing."""
     ctx = page.context.browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
@@ -573,11 +600,13 @@ def touch_typing(page):
     expect(phone.get_by_role("button", name="特典会モード", exact=True)).to_be_enabled(timeout=35000)
     phone.get_by_role("button", name="キャラクターを大きく表示").tap()
     field = phone.get_by_role("textbox", name="キャラクターへのメッセージ")
+    expect(phone.locator(".focus-memory-toggle")).to_be_visible()
     resting = field.bounding_box()["y"]
     assert resting > 844 / 2
     field.tap()
     expect(phone.locator(".room-typing")).to_have_count(1)
     expect(phone.locator(".focus-expression-toggle")).to_be_hidden()
+    expect(phone.locator(".focus-memory-toggle")).to_be_hidden()
     assert field.bounding_box()["y"] < 80, "While typing, the field must sit at the top of the room"
     field.fill("こんにちは")
     phone.get_by_role("button", name="メッセージを送る").tap()

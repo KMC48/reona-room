@@ -17,6 +17,8 @@ def personal_conversation(browser, url):
             page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
             start = page.get_by_role("button", name="れおなに話しかける", exact=True)
             field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+            # Phones dock the field at the bottom, so the stage bubble has no button of its own there.
+            opener = field if is_phone else start
             finish = page.get_by_role("button", name="会話を終える", exact=True)
             replies = page.locator(".chat-message.assistant")
             bubble = page.locator(".dialogue-bubble")
@@ -31,7 +33,7 @@ def personal_conversation(browser, url):
             def end():
                 finish.click()
                 expect(page.locator(".chat-message")).to_have_count(0)
-                expect(start).to_be_visible()
+                expect(opener).to_be_visible()
                 expect(field).to_have_value("")
 
             def expect_personal(detail):
@@ -42,8 +44,11 @@ def personal_conversation(browser, url):
                     re.compile("チェキメッセージ|動画メッセージ"))
 
             # It should be possible to identify and operate the first action without scrolling.
-            expect(start).to_be_visible()
-            assert start.evaluate("""button => {
+            if is_phone:
+                expect(start).to_be_hidden()
+                assert bubble.bounding_box()["height"] < 100, "The phone greeting bubble should stay small"
+            expect(opener).to_be_visible()
+            assert opener.evaluate("""button => {
               const r = button.getBoundingClientRect();
               return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth &&
                 button.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
@@ -56,7 +61,7 @@ def personal_conversation(browser, url):
                 position('memory-section') > 0 && position('emotion-section') > position('memory-section');
             }""")
             expect(page.locator(".emotion-section summary")).to_contain_text("表情を選択")
-            start.click()
+            opener.click()
             expect(field).to_be_focused()
             for label in ["思い出をひとつ話したい", "会えなくてさみしい", "今日はちょっと聞いて"]:
                 expect(page.get_by_role("button", name=label, exact=True)).to_be_visible()
@@ -81,12 +86,12 @@ def personal_conversation(browser, url):
             field.fill("書きかけのメッセージ")
             end()
             expect(page.locator("body")).not_to_contain_text("赤いペンライト")
-            start.click()
+            opener.click()
             expect(send("また寂しくなった")).not_to_contain_text("赤いペンライト")
             end()
 
             # A visitor can tell a story directly, and it remains separate from archival quotes.
-            start.click()
+            opener.click()
             if not is_phone:
                 page.evaluate("""() => {
                   window.testVoices = [{name:'Cloud Japanese', lang:'ja-JP', localService:false}];
@@ -114,25 +119,25 @@ def personal_conversation(browser, url):
             expect(bubble.locator("p")).not_to_contain_text("青いタオル")
             end()
 
-            start.click()
+            opener.click()
             loss = send("引退しちゃって寂しい").inner_text()
             assert re.search("覚えて|会いた|会え|思い出|場面|寂し|さみし", loss), loss
             send("最後のライブで銀のリボンを受け取ったこと")
             expect_personal("銀のリボン")
             end()
-            start.click()
+            opener.click()
             expect(send("最近ずっと寂しい")).not_to_have_text(loss)
             expect(send("高校を卒業したよ")).not_to_have_text(loss)
             end()
 
-            start.click()
+            opener.click()
             invite.click()
             send("今日は話すだけ")
             send("水色の帽子にしようかな")
             expect(send("また寂しくなった")).not_to_contain_text("水色の帽子")
             end()
 
-            start.click()
+            opener.click()
             invite.click()
             expect(send("最後のライブを思い出して、もう消えたい")).to_contain_text("傷つけ")
             expect(bubble.get_by_role("link", name=re.compile("相談先"))).to_be_visible()
@@ -141,7 +146,7 @@ def personal_conversation(browser, url):
             expect(bubble.get_by_role("link", name=re.compile("相談先"))).to_have_count(0)
 
             # Text that resembles markup is still just text in the transcript.
-            start.click()
+            opener.click()
             invite.click()
             marked = "写真に<b>虹の旗</b>が写っていたこと"
             send(marked)
@@ -149,7 +154,7 @@ def personal_conversation(browser, url):
             expect(replies.last.locator("b")).to_have_count(0)
             expect(bubble.locator("b")).to_have_count(0)
             page.reload()
-            expect(start).to_be_visible()
+            expect(opener).to_be_visible()
             expect(page.locator(".chat-message")).to_have_count(0)
             expect(page.locator("body")).not_to_contain_text("虹の旗")
             assert not errors, errors
