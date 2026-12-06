@@ -42,8 +42,10 @@ def wardrobe(script, html):
         labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
         catalogue[key] = {"label": item["label"]}
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
-        for pose, suffix in [("portrait", ""), ("wave", "-wave")]:
-            file = f"wardrobe/{key}{suffix}.webp"
+        paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
+                     "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
+        for pose, filename in paintings.items():
+            file = f"wardrobe/{filename}"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
     selector = '<select aria-label="れおなの衣装">' + ''.join(options) + '</select>'
     fieldset = '<fieldset class="outfit-switch"><legend class="sr-only">れおなの衣装</legend>' + selector + ''.join(labels) + '</fieldset>'
@@ -53,6 +55,12 @@ def wardrobe(script, html):
     end = script.index(',Y="reona-room.outfit"', start)
     profiles = "const outfitRig=Object.fromEntries(Object.entries(" + json.dumps(rigs, **COMPACT) + ").map(([key,{base,...overrides}])=>[key,Object.keys(overrides).length?{...F[base],...overrides}:F[base]]));"
     script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
+    start = script.index('async function W(e){')
+    end = script.index('const roomBackgroundOptions', start)
+    faces, = re.findall(r'"/reona-room/wardrobe/faces\.webp\?v=[a-f0-9]+"', script[start:end])
+    loader = (DATA / "outfit-poses.js").read_text("utf8")
+    script = script[:start] + loader.replace("FACE_ATLAS", faces) + script[end:]
+    script = sub_once(script, 'es=ea?n.wave:n.portrait', 'es=bodyForEmotion(n,ee.emotion)')
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
     script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')

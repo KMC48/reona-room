@@ -50,6 +50,52 @@ def maid_ruffle(page):
         page.emulate_media(reduced_motion="reduce")
 
 
+def outfit_poses(page):
+    page.locator(".portrait-window[aria-busy='false']").wait_for(timeout=35000)
+    # Looking at the body canvas catches a changed face on the wrong arm pose.
+    page.evaluate("""() => {
+        const original = CanvasRenderingContext2D.prototype.drawImage;
+        window.bodyPainting = '';
+        CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+            const result = original.call(this, image, ...args);
+            if (image instanceof HTMLImageElement && this.canvas.width === 1024 &&
+                this.canvas.height === 3302 && args.length === 2 && args[0] === 0 && args[1] === 0) {
+                window.bodyPainting = new URL(image.src).pathname.split('/').pop();
+            }
+            return result;
+        };
+    }""")
+
+    def expect_painting(key, suffix):
+        page.wait_for_function("name => window.bodyPainting === name",
+                               arg=f"{key}{suffix}.webp", timeout=35000)
+
+    outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
+    buttons = page.locator(".emotion-grid button")
+    for key, outfit in outfits.items():
+        choose(page, key)
+        expect(page.locator(".character-canvas")).to_have_attribute(
+            "aria-label", re.compile(outfit["label"]), timeout=35000)
+        for label, suffix in [("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
+                              ("手を振る", "-wave"), ("いつもの", "")]:
+            buttons.filter(has_text=label).click()
+            expect_painting(key, suffix)
+    choose(page, "sailor")
+    expect_painting("sailor", "")
+    send(page, "照れて")
+    expect_painting("sailor", "-shy")
+    choose(page, "stage")
+    send(page, "アンコール！")
+    expect_painting("stage", "-stage-smile")
+    expect_painting("stage", "")
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    rail = page.get_by_role("group", name="表情の選択")
+    for label, suffix in [("手を振る", "-wave"), ("照れる", "-shy"),
+                          ("ステージ笑顔", "-stage-smile"), ("通常の表情", "")]:
+        rail.get_by_role("button", name=label, exact=True).click()
+        expect_painting("stage", suffix)
+
+
 def send(page, words):
     page.get_by_role("textbox", name="キャラクターへのメッセージ").fill(words)
     page.get_by_role("button", name="メッセージを送る").click()
@@ -367,7 +413,7 @@ def room_controls(page):
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
+    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals, "quotations": quotations, "voice": voice, "controls": room_controls}
     parser.add_argument("unit", choices=[*checks, "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
