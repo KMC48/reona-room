@@ -45,6 +45,8 @@ def room_labels(page):
     expect(page.get_by_role("heading", name="表情を選択", exact=True)).to_be_visible()
     section = page.get_by_role("region", name=COLLECTION_HEADING, exact=True)
     expect(section.get_by_role("heading", name=COLLECTION_HEADING, exact=True)).to_be_visible()
+    expect(section.locator("#memory-heading + .memory-guide")).to_have_text(
+        "動画かチェキを選ぶと、メッセージが表示されます。音声がオンのときは、れおなが読み上げます。")
     for label in (QUOTE_LABEL, CHEKI_LABEL):
         expect(section.get_by_role("button", name=label, exact=True)).to_be_visible()
         expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
@@ -270,6 +272,18 @@ def voice(page):
     check_collection_item(page, CHEKI_LABEL, cheki[0])
     page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
     assert page.evaluate("playAttempts") == before, "A muted cheki must not start another clip"
+    # Exercise the Japanese device voice on a browser without MP3 playback.
+    page.evaluate("""() => {
+      window.Audio = undefined;
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      window.speechSynthesis.getVoices = () => [{name: 'Test Japanese', lang: 'ja-JP'}];
+      window.speechSynthesis.speak = utterance => { window.spokenText = utterance.text; };
+    }""")
+    switch.click()
+    card = next(line for line in cheki if line["source"] == "C10")
+    expect(send(page, "C10").locator("p")).to_have_text(card["text"])
+    assert page.evaluate("window.spokenText") == "ワンチャン今日もパスではいれそう"
+    switch.click()
 
 
 def room_controls(page):

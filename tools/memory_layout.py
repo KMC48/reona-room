@@ -5,6 +5,7 @@ import re
 
 COLLECTIONS = (("video", "動画メッセージ"), ("cheki", "チェキメッセージ"))
 HEADING = "特典会でもらった言葉"
+GUIDE = "動画かチェキを選ぶと、メッセージが表示されます。音声がオンのときは、れおなが読み上げます。"
 
 
 def memory_section():
@@ -13,11 +14,13 @@ def memory_section():
         for icon, label in COLLECTIONS
     )
     html = (f'<section class="memory-section" aria-labelledby="memory-heading"><h2 id="memory-heading">{HEADING}</h2>'
+            f'<p class="memory-guide">{GUIDE}</p>'
             f'<div class="memory-choices">{buttons}</div></section>')
     choices = json.dumps(COLLECTIONS, ensure_ascii=False, separators=(",", ":"))
     js = (
         '(0,r.jsxs)("section",{className:"memory-section","aria-labelledby":"memory-heading",children:['
         f'(0,r.jsx)("h2",{{id:"memory-heading",children:"{HEADING}"}}),'
+        f'(0,r.jsx)("p",{{className:"memory-guide",children:"{GUIDE}"}}),'
         '(0,r.jsx)("div",{className:"memory-choices",children:' + choices + '.map(([icon,label])=>'
         '(0,r.jsxs)("button",{type:"button",onClick:()=>W(label),children:['
         '(0,r.jsx)("i",{className:"memory-icon "+icon,"aria-hidden":true}),label]},icon))}),'
@@ -58,7 +61,10 @@ def apply_memory_layout(js, html, replace_once):
                       'className: "meet-trigger", type: "button", "aria-label": "特典会モード", title: "特典会モード",')
 
     # The project rebuilds its current HTML export. Reuse the already-moved markup on a second build.
-    if '<section class="memory-section"' not in html:
+    current_section = re.search(r'<section class="memory-section"[^>]*>.*?</section>', html, re.S)
+    if current_section:
+        html = replace_once(html, current_section[0], menu_html)
+    else:
         audio_html = re.search(r'<div class="voice-row">.*?</button>.*?</div>', html, re.S)
         if not audio_html:
             raise ValueError("Missing audio control in the initial HTML")
