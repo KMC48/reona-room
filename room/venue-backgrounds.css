@@ -1,11 +1,11 @@
 .stage[data-room-scene="tower-records"],
 .room-scene-swatch[data-sample="tower-records"] {
-  --room-scene-image: url("../../../backgrounds/tower-blue.webp");
+  --room-scene-image: url("../../../backgrounds/tower-blue.webp?v=sign");
 }
 
 .stage[data-room-scene="tower-records"][data-lighting="warm"],
 .room-scene-swatch[data-sample="tower-records"][data-lighting="warm"] {
-  --room-scene-image: url("../../../backgrounds/tower-warm.webp");
+  --room-scene-image: url("../../../backgrounds/tower-warm.webp?v=sign");
 }
 
 /* Both signs retain the photographed artwork from IMG_4177. The empty
@@ -31,7 +31,7 @@
 }
 
 .stage[data-room-scene="tower-records"] {
-  background-position: 84% center;
+  background-position: 12% 27%;
 }
 
 .room-scene-swatch[data-sample="budokan"] {
@@ -60,4 +60,25 @@
   gap: 5px;
   min-height: 36px;
   cursor: pointer;
+}
+
+.stage[data-room-scene="tif"],
+.room-scene-swatch[data-sample="tif"] {
+  --room-scene-image: url("../../../backgrounds/tif.webp");
+}
+
+.stage[data-room-scene="tif"] {
+  background-position: 90% center;
+}
+
+@media (max-width: 1099px) {
+  .stage[data-room-scene="tif"] { background-position-x: 54%; }
+}
+
+@media (max-width: 740px) and (orientation: portrait) {
+  .room-focus .stage[data-room-scene="tif"] { background-position-x: 45%; }
+}
+
+.room-scene-swatch[data-sample="tif"] {
+  background-position: center 58%;
 }

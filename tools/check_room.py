@@ -506,6 +506,10 @@ def room_controls(page):
     assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan(?:-wide)?\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
+    page.get_by_role("radio", name="TIF", exact=True).check()
+    expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/tif\.webp"))
+    assert portrait.bounding_box() == default_frame
+    assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     tower.check()
     expect(page.get_by_role("radio", name="暖色照明", exact=True)).to_be_checked()
     page.get_by_role("radio", name="標準", exact=True).check()
