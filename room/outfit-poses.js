@@ -9,6 +9,7 @@ async function W(key) {
 }
 
 function bodyForEmotion(paintings, emotion) {
+  if (emotion === "stageSmileClosed") emotion = "stageSmile";
   if (emotion === "wave") return paintings.wave;
   if (emotion !== "shy" && emotion !== "stageSmile") return paintings.portrait;
   if (paintings[emotion]) return paintings[emotion];

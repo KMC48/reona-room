@@ -12,6 +12,8 @@ from support_dialogue import install as install_support_dialogue
 from personal_conversation import install as install_personal_conversation
 from conversation_entry import install as install_conversation_entry
 from room_ux import room_ux
+from smile_render import install as install_smile_render
+from smile_controls import install as install_smile_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -62,9 +64,13 @@ def wardrobe(script, html):
     script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
     start = script.index('async function W(e){')
     end = script.index('const roomBackgroundOptions', start)
-    faces, = re.findall(r'"/reona-room/wardrobe/faces\.webp\?v=[a-f0-9]+"', script[start:end])
+    atlas = "wardrobe/faces.webp"
+    face_url = PREFIX + atlas + "?v=" + fingerprint((ROOT / atlas).read_bytes())[:10]
+    # The HTML preloads the starting outfit before the client-side renderer mounts.
+    for url in (catalogue["uniform"]["portrait"], catalogue["uniform"]["wave"], face_url):
+        html = re.sub(re.escape(url.split("?")[0]) + r"\?v=[a-f0-9]+", lambda _: url, html)
     loader = (DATA / "outfit-poses.js").read_text("utf8")
-    script = script[:start] + loader.replace("FACE_ATLAS", faces) + script[end:]
+    script = script[:start] + loader.replace("FACE_ATLAS", json.dumps(face_url)) + script[end:]
     script = sub_once(script, 'es=ea?n.wave:n.portrait', 'es=bodyForEmotion(n,ee.emotion)')
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
@@ -172,6 +178,7 @@ def build():
     previous_css, = set(re.findall(r'/css/([0-9a-f]{16}\.css)', html))
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
     js, html = wardrobe(js, html)
+    js = install_smile_render(js, sub_once)
     js = venue_backgrounds(js)
     topics = json.loads((DATA / "original-dialogue.json").read_bytes())
     expressions = json.loads((DATA / "expression-dialogue.json").read_bytes())
@@ -230,6 +237,7 @@ def build():
     js, html = install_personal_conversation(js, html, memory_lines, sub_once)
     js, html = install_conversation_entry(js, html, sub_once)
     js = room_ux(js, sub_once)
+    js, html = install_smile_controls(js, html, sub_once)
     required = {line["text"] for line in video + cheki}
     required.update(memory_lines.values())
     required.update(text for topic in topics for text in topic["lines"])

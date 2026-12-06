@@ -87,7 +87,8 @@ def outfit_poses(page):
         choose(page, key)
         expect(page.locator(".character-canvas")).to_have_attribute(
             "aria-label", re.compile(outfit["label"]), timeout=35000)
-        for label, suffix in [("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
+        for label, suffix in [("笑う②", ""), ("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
+                              ("ステージ笑顔", "-stage-smile"),
                               ("手を振る", "-wave"), ("いつもの", "")]:
             buttons.filter(has_text=label).click()
             expect_painting(key, suffix)
@@ -159,7 +160,7 @@ def originals(page):
 def personal_expressions(page):
     open_expressions(page)
     expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
-    labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う", "angry":"むくれる",
+    labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う①", "angry":"むくれる",
               "wave":"手を振る", "cry":"うるうる", "stageSmile":"ステージ笑顔"}
     bubble = page.locator(".dialogue-bubble")
     for emotion, label in labels.items():
@@ -169,6 +170,79 @@ def personal_expressions(page):
         expect(bubble.locator(".quote-source")).to_have_count(0)
         button.click()
         expect(bubble.locator("p")).not_to_have_text(expressions[emotion][0])
+
+
+def smile_variants(page):
+    open_expressions(page)
+    avatar = page.locator(".character-canvas")
+    normal = page.locator(".emotion-grid")
+    # Sample the composited face sent to both renderers. This also catches an
+    # expression whose accessible label changes while its eye or mouth tiles don't.
+    page.evaluate("""() => {
+        window.facePaint = 0;
+        const draw = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+            const result = draw.call(this, image, ...args);
+            if (this.canvas.height === 3302 && image instanceof HTMLImageElement &&
+                args.length === 2 && args[0] === 0 && args[1] === 0) {
+                window.paintedPoseFile = new URL(image.src).pathname.split('/').pop();
+            }
+            if (image instanceof HTMLCanvasElement && image.width === 280 &&
+                image.height === 238 && args.length === 2 && args[0] === 392 && args[1] === 223) {
+                window.paintedFace = image;
+                window.facePaint++;
+            }
+            return result;
+        };
+    }""")
+
+    def select(label, expected):
+        serial = page.evaluate("window.facePaint")
+        normal.get_by_role("button", name=re.compile(label)).click()
+        expect(avatar).to_have_attribute("aria-label", re.compile(expected))
+        page.wait_for_function("serial => window.facePaint > serial", arg=serial)
+
+    def patch(x, y, w, h):
+        # The face blends for up to 135 ms and the compositor runs at 22–30 fps.
+        page.wait_for_timeout(220)
+        return page.evaluate("""([x,y,w,h]) => {
+            const pixels = paintedFace.getContext('2d').getImageData(x,y,w,h).data;
+            return Array.from(pixels.filter((_, i) => i % 4 === 1));
+        }""", [x, y, w, h])
+
+    expect(normal.get_by_role("button", name=re.compile("ステージ笑顔"))).to_have_count(1)
+    select("笑う①", "笑う①")
+    original_mouth = patch(105, 175, 73, 40)
+    select("笑う②", "笑う②")
+    assert original_mouth != patch(105, 175, 73, 40), "The new smile must change the painted mouth"
+    stage_eyes = []
+    for eyes in ("開け", "閉じ", "開け"):
+        select("ステージ笑顔", "ステージ笑顔.*" + eyes)
+        page.wait_for_function("window.paintedPoseFile?.endsWith('-stage-smile.webp')")
+        stage_eyes.append(patch(29, 52, 80, 46))
+    assert stage_eyes[0] != stage_eyes[1] and stage_eyes[0] == stage_eyes[2]
+    select("照れる", "照れる")
+    select("ステージ笑顔", "ステージ笑顔.*開け")
+    expect(normal.locator('[aria-pressed="true"] span')).to_have_text("ステージ笑顔")
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    page.get_by_role("button", name="全画面表示にする").click()
+    for eyes in ("閉じ", "開け"):
+        page.locator(".focus-expression-toggle").click()
+        rail = page.get_by_role("group", name="表情の選択")
+        stage = rail.get_by_role("button", name="ステージ笑顔", exact=True)
+        expect(stage).to_have_count(1)
+        expect(stage).to_have_attribute("aria-pressed", "true")
+        stage.click()
+        expect(avatar).to_have_attribute("aria-label", re.compile("ステージ笑顔.*" + eyes))
+    page.get_by_role("button", name="全画面表示を終了").click()
+    if page.get_by_role("button", name="通常表示に戻す").is_visible():
+        page.get_by_role("button", name="通常表示に戻す").click()
+    choose(page, "stage")
+    select("いつもの", "いつもの")
+    select("ステージ笑顔", "ステージ笑顔.*開け")
+    select("ステージ笑顔", "ステージ笑顔.*閉じ")
+    send(page, "アンコール！")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ステージ笑顔.*開け"))
 
 
 def support_conversation(page):
@@ -261,7 +335,7 @@ def check_collection_item(page, label, line):
     # The log keeps the latest 15 entries, so older visitor lines may drop out; none may be added.
     assert page.locator(".chat-message.user").count() <= users, "A collection button must not log words for the visitor"
     if label == CHEKI_LABEL:
-        expressions = {"neutral": "いつもの", "happy": "笑う", "shy": "照れる", "wave": "手を振る"}
+        expressions = {"neutral": "いつもの", "happy": "笑う①", "shy": "照れる", "wave": "手を振る"}
         active = page.locator('.emotion-grid button[aria-pressed="true"] span')
         expect(active).to_have_text(expressions[line["emotion"]])
     return check_bubble(page, line)
@@ -531,7 +605,7 @@ def room_controls(page):
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     rail = page.get_by_role("group", name="表情の選択")
-    expect(rail.get_by_role("button")).to_have_count(7)
+    expect(rail.get_by_role("button")).to_have_count(8)
     rail.get_by_role("button", name="照れる", exact=True).click()
     expect(page.locator(".focus-controls")).to_have_count(0)
     expect(toggle).to_have_text("表情 · 照れる")
@@ -734,7 +808,7 @@ def mobile_conversation(browser, url):
 def main():
     parser = argparse.ArgumentParser()
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
-              "expressions": personal_expressions, "support": support_conversation,
+              "expressions": personal_expressions, "smiles": smile_variants, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls,
               "touch": touch_typing, "meet": meet_face, "text": readable_text}
     parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])
@@ -753,6 +827,9 @@ def main():
             page = initial.new_page()
             page.goto(url)
             assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            assert page.locator(".emotion-grid button span").all_text_contents() == [
+                "いつもの", "照れる", "笑う①", "笑う②", "むくれる", "手を振る", "うるうる", "ステージ笑顔"
+            ]
             room_labels(page)
             initial.close()
             print("Initial HTML PASS", flush=True)

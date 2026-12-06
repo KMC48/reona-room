@@ -1,5 +1,12 @@
 /* The conversation log keeps scrolling inside its own box (decided 2026-12-06). */
 
+/* With two everyday smiles, the last row pairs teary eyes and the wider stage control. */
+.emotion-section .emotion-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.emotion-section .emotion-grid .stage-smile-button {
+  grid-column: span 2;
+  height: auto !important;
+}
+
 /* Readable on a phone: text people need to read is at least 12px and at least 4.5:1 against the paper.
    The faint "Reona" / "A LITTLE MOMENT" watermark and the logo star stay as decoration. */
 .wordmark small,
