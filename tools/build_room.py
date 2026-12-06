@@ -134,6 +134,8 @@ def build():
     assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
     dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
+    js = sub_once(js, "new SpeechSynthesisUtterance(e)",
+                  "new SpeechSynthesisUtterance(chekiLines.find(line => line.text === e)?.reading ?? e)")
     js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
