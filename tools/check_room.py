@@ -483,6 +483,8 @@ def room_controls(page):
     settings = page.get_by_role("button", name="背景設定")
     settings.click()
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
+    portrait = page.locator(".portrait-window")
+    default_center = portrait.evaluate("el => el.getBoundingClientRect().x + el.clientWidth / 2")
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
@@ -493,8 +495,10 @@ def room_controls(page):
         page.get_by_role("radio", name=label, exact=True).check()
         image = re.compile(re.escape("/backgrounds/" + filename))
         expect(stage).to_have_css("background-image", image)
+        assert portrait.evaluate("el => el.getBoundingClientRect().x + el.clientWidth / 2") == default_center
         expect(page.locator('.room-scene-swatch[data-sample="tower-records"]')).to_have_css("background-image", image)
     page.get_by_role("radio", name="武道館", exact=True).check()
+    assert portrait.evaluate("el => el.getBoundingClientRect().x + el.clientWidth / 2") == default_center
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
     tower.check()
