@@ -28,15 +28,19 @@ def memory_section():
         '(0,r.jsx)("small",{children:quoteCaption(activeQuote)}),(0,r.jsx)("p",{children:activeQuote.text}),'
         'activeQuote.kind==="cheki"&&(0,r.jsxs)("label",{className:"cheki-picker",children:['
         '(0,r.jsx)("span",{children:"チェキを選ぶ"}),'
-        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>W("チェキ "+event.target.value),'
-        'children:chekiByNumber.map(card=>(0,r.jsx)("option",{value:card.source,'
-        'children:card.source+"　"+card.scene},card.source))})]})]})]})'
+        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>{'
+        'const choice=event.currentTarget.selectedOptions[0];W("チェキ "+choice.value,undefined,"チェキ · "+choice.label)},'
+        'children:chekiByDate.map(card=>(0,r.jsx)("option",{value:card.source,'
+        'children:card.dateLabel+"　"+card.scene},card.source))})]})]})]})'
     )
     return js, html
 
 
 def apply_memory_layout(js, html, replace_once):
     menu_js, menu_html = memory_section()
+    # Route on the unique card key while showing the selected date and scene in history.
+    js = replace_once(js, 'function W(e=L,meetVoice){', 'function W(e=L,meetVoice,historyLabel){')
+    js = replace_once(js, '{role:"user",content:e}', '{role:"user",content:historyLabel??e}')
     conversation = '(0,r.jsxs)("section",{className:"conversation-section"'
     js = replace_once(js, conversation, menu_js + "," + conversation)
 

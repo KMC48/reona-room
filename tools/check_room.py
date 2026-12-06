@@ -1,5 +1,6 @@
 """Exercise the exported room in Chrome. Requires Python Playwright and Chrome."""
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -226,9 +227,14 @@ def support_conversation(page):
     page.clock.resume()
 
 
+def cheki_date(line):
+    day = date.fromisoformat(line["date"])
+    return f"{day.year}年{day.month}月{day.day}日"
+
+
 def quote_caption(line):
     if line["source"].startswith("C"):
-        return f'{CHEKI_LABEL} · {line["scene"]}（{line["source"]}）'
+        return f'{CHEKI_LABEL} · {line["scene"]}（{cheki_date(line)}）'
 
     def stamp(seconds):
         tenths = int(seconds * 10 + 0.5)
@@ -323,8 +329,19 @@ def quotations(page):
     check_collection_item(page, CHEKI_LABEL, cheki[0])
     picker = page.get_by_role("combobox", name="チェキを選ぶ", exact=True)
     expect(picker).to_have_value(cheki[0]["source"])
-    by_number = sorted(cheki, key=lambda card: int(card["source"][1:]))
-    assert picker.locator("option").all_text_contents() == [card["source"] + "　" + card["scene"] for card in by_number]
+    by_date = sorted(cheki, key=lambda card: (card["date"], card["source"]))
+    labels = [cheki_date(card) + "　" + card["scene"] for card in by_date]
+    assert picker.locator("option").all_text_contents() == labels
+    assert len(set(labels)) == len(cheki)
+    expect(picker.locator("option:checked")).to_have_text("2019年3月9日　バーチャルれおなへのリクエスト")
+    same_day = [card for card in by_date if card["date"] == "2017-09-02"]
+    assert len(same_day) == 2
+    for card in same_day:
+        label = cheki_date(card) + "　" + card["scene"]
+        picker.select_option(label=label)
+        expect(page.locator(".chat-message.user p").last).to_have_text("チェキ · " + label)
+        check_bubble(page, card)
+        expect(page.locator(".memory-reading small")).to_have_text(quote_caption(card))
     assert picker.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
     wave_index = next(i for i, card in enumerate(cheki) if card["source"] == "C58")
     picker.select_option("C58")

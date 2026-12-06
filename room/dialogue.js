@@ -4,8 +4,11 @@ const expressionReplies = Object.fromEntries(Object.entries(EXPRESSION_LINES)
   .map(([emotion, additions]) => [emotion, [...additions, ..._[emotion]]]));
 const videoLines = VIDEO_LINES;
 const videoLabel = VIDEO_LABEL;
-const chekiLines = CHEKI_LINES.map(line => ({...line, kind: "cheki"}));
-const chekiByNumber = [...chekiLines].sort((a, b) => Number(a.source.slice(1)) - Number(b.source.slice(1)));
+const chekiLines = CHEKI_LINES.map(line => {
+  const [year, month, day] = line.date.split("-").map(Number);
+  return {...line, kind: "cheki", dateLabel: `${year}年${month}月${day}日`};
+});
+const chekiByDate = [...chekiLines].sort((a, b) => a.date.localeCompare(b.date) || a.source.localeCompare(b.source));
 const chekiLabel = CHEKI_LABEL;
 // Free-text replies use the same continuous passages as the collection.
 const videoCues = videoLines.map(line => ({
@@ -22,7 +25,7 @@ function sourceTime(seconds) {
 }
 
 function quoteCaption(line) {
-  if (line.kind === "cheki") return chekiLabel + " · " + line.scene + "（" + line.source + "）";
+  if (line.kind === "cheki") return chekiLabel + " · " + line.scene + "（" + line.dateLabel + "）";
   return videoLabel + " · " + line.scene + "（" + line.source + " " + sourceTime(line.start) + "–" + sourceTime(line.end) + "）";
 }
 

@@ -2,6 +2,7 @@
 from hashlib import sha256
 from html import escape
 from base64 import b64encode
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -150,6 +151,7 @@ def build():
     cheki = json.loads((DATA / "cheki-lines.json").read_bytes())
     assert cheki and len({line["id"] for line in cheki}) == len(cheki)
     assert len({line["source"] for line in cheki}) == len(cheki)
+    assert all(date.fromisoformat(line["date"]).isoformat() == line["date"] for line in cheki)
     assert all(line["text"].strip() and line["scene"].strip() for line in cheki)
     assert all(line.get("lean", 0) in (-1, 0, 1) for line in cheki)
     assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in cheki)
