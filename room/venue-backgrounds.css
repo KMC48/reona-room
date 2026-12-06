@@ -85,8 +85,8 @@
 
 .stage[data-room-scene="christmas-live"],
 .room-scene-swatch[data-sample="christmas-live"] {
-  --room-scene-image: url("../../../backgrounds/christmas-live.webp");
-  background-position: 54% 28%;
+  --room-scene-image: url("../../../backgrounds/christmas-live.webp?v=wide");
+  background-position: 80% 65%;
 }
 
 .room-scene-swatch[data-sample="christmas-live"] + .room-scene-label {
@@ -94,8 +94,8 @@
   align-self: center;
 }
 
-@media (max-width: 740px) and (orientation: portrait) {
-  .stage[data-room-scene="christmas-live"] { background-position-x: 38%; }
+@media (orientation: portrait) {
+  .stage[data-room-scene="christmas-live"] { background-position-x: 55%; }
 }
 
 /* Keep the background list scrollable inside the stage on short mobile screens. */
