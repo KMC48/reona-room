@@ -155,6 +155,25 @@ def attribution(js, html):
     return js, html
 
 
+def expression_voice(js):
+    js = sub_once(js, '((e,t=d)=>{let a=++z.current;',
+                  '((e,t=d,emotion)=>{const teary = emotion === "cry";let a=++z.current;')
+    js = sub_once(js, '$(s,aloud)', '$(s,aloud,e)')
+    js = sub_once(js, 'const changeVoice=e=>{h(e),j(""),e?$(a,!0):stopRoomSpeech()}',
+                  'const changeVoice=enabled=>{h(enabled),j(""),enabled?$(a,true,e):stopRoomSpeech()}')
+    js = sub_once(js, 'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback)',
+                  'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback, teary)')
+    js = sub_once(js, 'r,systemVoice)}catch', 'r,systemVoice,teary)}catch')
+    # A small speed change with natural pitch tracking avoids time-stretching the clips.
+    js = sub_once(js, '  player.src = new URL', '''  player.defaultPlaybackRate = teary ? 0.96 : 1;
+  player.playbackRate = player.defaultPlaybackRate;
+  player.preservesPitch = !teary;
+  player.volume = teary ? 0.91 : 1;
+  player.src = new URL''')
+    return sub_once(js, 'i.rate=.94,i.pitch=1.05,',
+                    'i.rate = teary ? 0.90 : 0.94, i.pitch = teary ? 1.01 : 1.05, i.volume = teary ? 0.91 : 1,')
+
+
 def voice_bank(js, required_texts):
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
     missing = required_texts - bank.keys()
@@ -246,6 +265,7 @@ def build():
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
+    js = expression_voice(js)
     css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"

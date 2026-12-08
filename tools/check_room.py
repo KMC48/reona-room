@@ -548,9 +548,21 @@ def voice(page):
     expect(switch).to_have_attribute("aria-pressed", "true")
     greeting = json.loads((ROOT / "room/memory-lines.json").read_bytes())["opening"]
     page.wait_for_function("file => playedClips.some(url => url.endsWith('/'+file))", arg=bank[greeting]["file"])
+    choose_expression(page, "うるうる")
+    for action in ("select", "tap", "unmute"):
+        if action == "tap":
+            page.locator(".character-canvas").click()
+        if action == "unmute":
+            switch.click()
+            switch.click()
+        caption = page.locator(".dialogue-bubble p").inner_text()
+        page.wait_for_function("""file => lastVoicePlayer.currentSrc.endsWith('/'+file)
+            && !lastVoicePlayer.paused && lastVoicePlayer.currentTime > 0""", arg=bank[caption]["file"])
+        assert page.evaluate("lastVoicePlayer.playbackRate === .96 && lastVoicePlayer.volume === .91 && !lastVoicePlayer.preservesPitch")
     choose_expression(page, "むくれる")
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
+    assert page.evaluate("lastVoicePlayer.playbackRate === 1 && lastVoicePlayer.volume === 1 && lastVoicePlayer.preservesPitch")
     expect(meter).to_be_visible()
     page.locator(".character-canvas").click()
     next_caption = page.locator(".dialogue-bubble p")
@@ -586,6 +598,10 @@ def voice(page):
     page.get_by_role("button", name="会話を終える", exact=True).click()
     switch.click()
     assert page.evaluate("window.spokenText") == "来てくれてありがとう。今日はどんなはなし、しよっか？"
+    choose_expression(page, "うるうる")
+    assert page.evaluate("[testUtterance.rate,testUtterance.pitch,testUtterance.volume]") == [.90, 1.01, .91]
+    choose_expression(page, "いつもの")
+    assert page.evaluate("[testUtterance.rate,testUtterance.pitch,testUtterance.volume]") == [.94, 1.05, 1]
     card = next(line for line in cheki if line["source"] == "C10")
     expect(send(page, "C10").locator("p")).to_have_text(card["text"])
     assert page.evaluate("window.spokenText") == "ワンチャン今日もパスではいれそう"
