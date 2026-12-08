@@ -100,11 +100,11 @@ def personal_conversation(browser, url):
                   speechSynthesis.getVoices = () => testVoices;
                   speechSynthesis.speak = item => testSpeech.push([item.text,item.voice?.name]);
                 }""")
-                page.locator("header").get_by_role("switch", name="キャラクター音声").click()
+                page.locator(".stage-voice").click()
             send("最後のライブで青いタオルを振ったのが思い出だよ")
             expect_personal("青いタオル")
             if not is_phone:
-                expect(page.locator(".room-audio .voice-note")).to_contain_text("字幕")
+                expect(page.locator(".stage-top .voice-note")).to_contain_text("字幕")
                 assert not page.evaluate("testSpeech.some(([text]) => text.includes('青いタオル'))")
                 page.evaluate("testVoices.push({name:'Local Japanese',lang:'ja-JP',localService:true})")
             expect(send("おやすみ")).not_to_contain_text("青いタオル")
@@ -113,7 +113,7 @@ def personal_conversation(browser, url):
             if not is_phone:
                 page.wait_for_function("""testSpeech.some(([text, voice]) =>
                   text.includes('青いタオル') && voice === 'Local Japanese')""")
-                page.locator("header").get_by_role("switch", name="キャラクター音声").click()
+                page.locator(".stage-voice").click()
             page.get_by_role("button", name="動画メッセージ", exact=True).click()
             expect(bubble.locator(".quote-source")).to_contain_text("動画メッセージ")
             expect(bubble.locator("p")).not_to_contain_text("青いタオル")

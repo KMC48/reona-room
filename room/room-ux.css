@@ -7,6 +7,37 @@
 }
 .connection-note li + li { margin-block-start: .45em; }
 
+.stage .stage-top .stage-voice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  margin: 0 5px 0 auto;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 12px;
+  color: white;
+  background: rgb(29 43 64 / 84%);
+}
+.stage .stage-voice svg { width: 23px; height: 23px; }
+.stage .stage-voice:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.stage .stage-voice:disabled { opacity: .55; }
+.stage-top > .voice-note {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  max-width: min(240px, 62%);
+  margin-top: 5px;
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: #584639;
+  background: #fffaf2;
+  font-size: 12px;
+}
+
 .stage[data-room-scene] .stage-bottom > span:first-child {
   color: #fff;
   text-shadow: none;

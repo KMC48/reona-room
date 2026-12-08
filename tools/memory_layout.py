@@ -47,13 +47,15 @@ def apply_memory_layout(js, html, replace_once):
     conversation = '(0,r.jsxs)("section",{className:"conversation-section"'
     js = replace_once(js, conversation, menu_js + "," + conversation)
 
-    # Keep the switch, voice status and state handler shared with full-screen mode.
+    # Reuse the portrait toolbar's voice action in every mode.
     start = js.index('(0,r.jsxs)("div",{className:"voice-row"')
     end = js.index('(0,r.jsx)("ul",{className:"connection-note"', start)
-    audio = js[start:end].removesuffix(",")
     js = js[:start] + js[end:]
-    layout = ']}),(0,r.jsxs)("div",{className:"room-layout"'
-    js = replace_once(js, layout, ',(0,r.jsxs)("div",{className:"room-audio",children:[' + audio + ']})' + layout)
+    voice = 'N&&(0,r.jsxs)("button",{\n  type:"button",className:"stage-screen stage-voice"'
+    js = replace_once(js, voice, voice.removeprefix('N&&'))
+    js = replace_once(js, ',\n    (0,r.jsx)("span",{className:"voice-label",children:d?"音声オン":"音声オフ"})', '')
+    fullscreen = 'N&&(0,r.jsxs)("button",{\n          type:"button",className:"stage-screen"'
+    js = replace_once(js, fullscreen, 'y&&(0,r.jsx)("p",{className:"voice-note",role:"status",children:y}),' + fullscreen)
 
     js = replace_once(js, ',C&&!N&&!visualOnly&&renderMeet()', '')
     controls_end = ']})]}),N&&railVisible'
@@ -76,7 +78,14 @@ def apply_memory_layout(js, html, replace_once):
         if not audio_html:
             raise ValueError("Missing audio control in the initial HTML")
         html = replace_once(html, audio_html[0], '')
-        html = replace_once(html, '</header>', '<div class="room-audio">' + audio_html[0] + '</div></header>')
         html = replace_once(html, '<section class="conversation-section"', menu_html + '<section class="conversation-section"')
         html = replace_once(html, '</aside>', '<div class="meet-entry"><button type="button" class="meet-trigger" disabled="" aria-haspopup="dialog">特典会モード</button></div></aside>')
+    html = re.sub(r'<div class="room-audio">.*?</header>', '</header>', html, count=1, flags=re.S)
+    if 'class="stage-screen stage-voice"' not in html:
+        voice_button = ('<button type="button" class="stage-screen stage-voice" disabled="" aria-pressed="false" '
+                        'aria-label="音声をオンにする" title="音声をオンにする">'
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+                        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                        '<path d="M11 5 6 9H3v6h3l5 4z"></path><path d="m16 9 5 6m0-6-5 6"></path></svg></button>')
+        html = replace_once(html, '</fieldset><button data-slot="button"', '</fieldset>' + voice_button + '<button data-slot="button"')
     return js, html

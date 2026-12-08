@@ -121,6 +121,9 @@ def send(page, words):
 
 def room_labels(page):
     expect(page.locator(".stage .focus-expression-toggle")).to_be_visible()
+    expect(page.locator(".room-header .voice-row, .room-header .room-audio")).to_have_count(0)
+    expect(page.locator(".stage-voice")).to_have_text("")
+    expect(page.locator(".stage-voice svg")).to_have_count(1)
     expect(page.locator(".stage-bottom .emotion-tag")).to_have_count(0)
     section = page.get_by_role("region", name=COLLECTION_HEADING, exact=True)
     expect(section.get_by_role("heading", name=COLLECTION_HEADING, exact=True)).to_be_visible()
@@ -134,7 +137,7 @@ def room_labels(page):
     # Phones use the docked field instead of a second button in the stage bubble.
     start = page.get_by_role("button", name="れおなに話しかける", exact=True)
     expect(start).to_be_visible() if page.viewport_size["width"] > 740 else expect(start).to_be_hidden()
-    expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
+    expect(page.locator(".stage-voice")).to_be_visible()
     expect(page).to_have_title("REONA ROOM")
     expect(page.locator(".wordmark small")).to_have_count(0)
     expect(page.locator(".stage > .character-name")).to_have_count(0)
@@ -519,9 +522,9 @@ def voice(page):
         return play.call(this);
       };
     }""")
-    switch = page.locator("header").get_by_role("switch", name="キャラクター音声")
+    switch = page.locator(".stage-voice")
     switch.click()
-    expect(switch).to_be_checked()
+    expect(switch).to_have_attribute("aria-pressed", "true")
     choose_expression(page, "むくれる")
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
@@ -538,7 +541,7 @@ def voice(page):
     page.wait_for_function("lastVoicePlayer.ended")
     expect(meter).to_have_count(0)
     switch.click()
-    expect(switch).not_to_be_checked()
+    expect(switch).to_have_attribute("aria-pressed", "false")
     page.wait_for_function("lastVoicePlayer.paused && !lastVoicePlayer.hasAttribute('src')")
     before = page.evaluate("playAttempts")
     check_collection_item(page, CHEKI_LABEL, cheki[0])
@@ -603,10 +606,11 @@ def shared_expression_menu(page):
 
 
 def room_controls(page):
-    voice_switch = page.locator(".room-header").get_by_role("switch", name="キャラクター音声")
+    voice_switch = page.locator(".stage-voice")
     voice_switch.click()
-    expect(voice_switch).to_be_checked()
+    expect(voice_switch).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="キャラクターを大きく表示").click()
+    expect(page.get_by_role("button", name="音声をオフにする")).to_have_count(1)
     assert page.locator(".stage-top").evaluate("""bar => {
       const visible = [...bar.querySelectorAll(':scope > fieldset, :scope > button, .room-display-trigger')]
         .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect()).sort((a,b) => a.left-b.left);
@@ -722,7 +726,7 @@ def room_controls(page):
     if page.get_by_role("button", name="通常表示に戻す").is_visible():
         page.get_by_role("button", name="通常表示に戻す").click()
     expect(page.get_by_role("heading", name="ひとこと会話")).to_be_visible()
-    expect(voice_switch).not_to_be_checked()
+    expect(voice_switch).to_have_attribute("aria-pressed", "false")
 
 
 def check_focus_memories(page, cheki):
