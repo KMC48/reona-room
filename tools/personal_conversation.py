@@ -40,7 +40,7 @@ def install(js, html, lines, replace):
       room.querySelector(".stage-expand")?.focus({preventScroll:true});
     } else {
       room.scrollIntoView({block:"start", behavior:"instant"});
-      room.querySelector(".conversation-start")?.focus({preventScroll:true});
+      room.querySelector("#conversation-heading")?.focus({preventScroll:true});
     }
   });
 }

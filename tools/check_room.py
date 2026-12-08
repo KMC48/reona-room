@@ -134,9 +134,7 @@ def room_labels(page):
         expect(page.get_by_role("button", name=label, exact=True)).to_have_count(1)
     expect(page.locator(".control-panel > .conversation-section:first-child #conversation-heading")).to_have_text("ひとこと会話")
     expect(page.locator(".conversation-section + .memory-section #memory-heading")).to_have_text(COLLECTION_HEADING)
-    # Phones use the docked field instead of a second button in the stage bubble.
-    start = page.get_by_role("button", name="れおなに話しかける", exact=True)
-    expect(start).to_be_visible() if page.viewport_size["width"] > 740 else expect(start).to_be_hidden()
+    expect(page.get_by_role("button", name="れおなに話しかける", exact=True)).to_have_count(0)
     expect(page.locator(".stage-voice")).to_be_visible()
     expect(page).to_have_title("REONA ROOM")
     expect(page.locator(".wordmark small")).to_have_count(0)

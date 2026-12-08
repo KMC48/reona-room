@@ -6,7 +6,6 @@ import re
 
 STARTERS = ("思い出をひとつ話したい", "会えなくてさみしい", "今日はちょっと聞いて")
 MORE_STARTERS = ("話を聞いて", "ちょっと不安", "手を振って", "お腹すいた", "チェキ撮ろう")
-START_LABEL = "れおなに話しかける"
 FINISH_LABEL = "会話を終える"
 MORE_LABEL = "気分に合わせて、ひとこと"
 
@@ -33,7 +32,7 @@ def panel_html(panel):
     quote_buttons = fragment(r'<div class="quote-buttons">.*?</div>')
     return (
         '<section class="conversation-section" aria-labelledby="conversation-heading">'
-        '<div class="conversation-heading"><h1 id="conversation-heading">ひとこと会話</h1></div>'
+        '<div class="conversation-heading"><h1 id="conversation-heading" tabindex="-1">ひとこと会話</h1></div>'
         + suggestions(STARTERS, static=True) + form
         + f'<details class="chat-more"><summary>{MORE_LABEL}</summary>'
         + suggestions(MORE_STARTERS, static=True) + quote_buttons + '</details></section>'
@@ -43,15 +42,10 @@ def panel_html(panel):
 
 
 def install(js, html, replace):
-    start_anchor = ']}),(0,r.jsxs)("div",{className:"stage-bottom"'
-    js = replace(js, start_anchor, ',!N&&!visualOnly&&!meetOpen&&!conversationActive&&'
-                 '(0,r.jsx)("button",{type:"button",className:"conversation-start",'
-                 f'onClick:startPersonalConversation,children:"{START_LABEL}"}})' + start_anchor)
+    bubble = 'className:"dialogue-bubble "+(o?"is-speaking":""),'
+    js = replace(js, bubble, bubble + '"data-greeting":!N&&!visualOnly&&!meetOpen&&!conversationActive?"":undefined,')
     js = replace(js, "const renderChatForm=", """const [entryStarted,setEntryStarted]=(0,n.useState)(false);
     const conversationActive = entryStarted || U.length > 0 || L.length > 0;
-    function startPersonalConversation() {
-      roomNode.current?.querySelector(".conversation-section .chat-form input")?.focus();
-    }
     const renderChatForm=""")
     js = replace(js, 'value:L,onChange:e=>k(e.target.value),maxLength:600',
                  'value:L,onFocus:()=>setEntryStarted(true),onChange:e=>k(e.target.value),maxLength:600')
@@ -72,7 +66,7 @@ def install(js, html, replace):
         section("conversation-section") + ',"aria-labelledby":"conversation-heading",'
         '"data-starters-open":entryStarted&&!U.length&&!L?"true":undefined,children:['
         '(0,r.jsxs)("div",{className:"conversation-heading",children:['
-        '(0,r.jsx)("h1",{id:"conversation-heading",children:"ひとこと会話"}),conversationActive&&'
+        '(0,r.jsx)("h1",{id:"conversation-heading",tabIndex:-1,children:"ひとこと会話"}),conversationActive&&'
         + finish + ']}),H.current.momentText&&(0,r.jsx)("p",{className:"conversation-memory-note",'
         'children:"思い出と履歴は「会話を終える」で消えます。"}),'
         + suggestions(STARTERS) + ',' + history_and_form + ','
@@ -86,10 +80,9 @@ def install(js, html, replace):
                  '(0,r.jsx)("button",{type:"button",className:"conversation-finish",'
                  f'"aria-label":"{FINISH_LABEL}",title:"{FINISH_LABEL}",onClick:finishPersonalConversation,children:"終了"}})]')
 
-    button = f'<button type="button" class="conversation-start">{START_LABEL}</button>'
-    if button not in html:
-        html = replace(html, '</p></div><div class="stage-bottom">',
-                       '</p>' + button + '</div><div class="stage-bottom">')
+    html = html.replace('<button type="button" class="conversation-start">れおなに話しかける</button>', '')
+    if 'data-greeting=""' not in html:
+        html = re.sub(r'(<div class="dialogue-bubble[^"]*")', r'\1 data-greeting=""', html, count=1)
     begin = html.index('<aside class="control-panel">') + len('<aside class="control-panel">')
     end = html.index('</aside>', begin)
     html = html[:begin] + panel_html(html[begin:end]) + html[end:]

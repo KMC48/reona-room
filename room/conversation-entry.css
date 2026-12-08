@@ -1,30 +1,4 @@
-.conversation-start {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 44px;
-  margin-top: 9px;
-  padding: 9px 17px;
-  border: 1px solid #743e50;
-  border-radius: 24px;
-  background: #814958;
-  color: #fffaf3;
-  font: 600 14px/1.4 "Yu Gothic", Meiryo, sans-serif;
-  text-shadow: none;
-  cursor: pointer;
-}
-.conversation-start::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-top: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  transform: rotate(45deg);
-}
-.conversation-start:hover { background: #6e394a; }
-.stage .dialogue-bubble:has(.conversation-start) p { min-height: 0; }
-.stage:has(.conversation-start) .character-name { bottom: 222px; }
+.stage .dialogue-bubble[data-greeting] p { min-height: 0; }
 .control-panel > .conversation-section {
   flex: none;
   margin: 0;
@@ -99,7 +73,7 @@
 }
 .emotion-section > summary h2 { margin: 0; font-size: 15px; font-weight: 500; }
 .emotion-section[open] > summary { margin-bottom: 6px; }
-.room .conversation-start:focus-visible, .room .conversation-finish:focus-visible,
+.room .conversation-finish:focus-visible,
 .room details > summary:focus-visible { outline: 2px solid #814958; outline-offset: 2px; }
 
 @media (min-width: 961px), (min-width: 741px) and (pointer: fine) {
@@ -114,7 +88,7 @@
   }
 }
 @media (max-width: 740px), (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
-  .room:not(.room-focus, .room-meeting) .stage:has(.conversation-start) {
+  .room:not(.room-focus, .room-meeting) .stage:has(.dialogue-bubble[data-greeting]) {
     /* The header is still on screen before the first tap; leave room for the input dock. */
     --entry-stage-height: max(145px, calc(var(--chat-stage-space) - var(--entry-header-space, 96px)));
     height: min(64svh, var(--entry-stage-height));
@@ -142,37 +116,29 @@
     background: #f9f6eff5;
   }
   .conversation-section[data-starters-open] > .suggestions button { flex: none; }
-  .stage:has(.conversation-start) .character-name { bottom: 193px; }
-  .stage .dialogue-bubble:has(.conversation-start) { padding-block: 8px; }
-  .stage .dialogue-bubble:has(.conversation-start) .dialogue-meta { margin-bottom: 3px; }
-  .room[data-chat-viewport="compact"] .stage:has(.conversation-start) .portrait-window {
+  .stage .dialogue-bubble[data-greeting] { padding-block: 8px; min-height: 0; }
+  .stage .dialogue-bubble[data-greeting] .dialogue-meta { margin-bottom: 3px; }
+  .room[data-chat-viewport="compact"] .stage:has(.dialogue-bubble[data-greeting]) .portrait-window {
     left: 0;
     width: 36%;
     height: max(100%, 270px);
   }
-  .room[data-chat-viewport="compact"] .dialogue-bubble:has(.conversation-start) {
+  .room[data-chat-viewport="compact"] .dialogue-bubble[data-greeting] {
     top: 54px;
     bottom: auto;
     left: 36%;
     right: 8px;
     max-height: calc(100% - 62px);
   }
-  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble:has(.conversation-start) {
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble[data-greeting] {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
   }
-  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble:has(.conversation-start) p {
+  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .dialogue-bubble[data-greeting] p {
     min-height: 0;
     overflow: auto;
   }
-  .room:is([data-chat-viewport="compact"], [data-chat-viewport="short"]) .conversation-start {
-    flex: none;
-    max-width: 100%;
-    padding-inline: 10px;
-    font-size: 12px;
-  }
-  .conversation-start { margin-top: 5px; }
 }
 @media (min-width: 741px) and (max-width: 960px) and (pointer: coarse) and (orientation: landscape) {
   .room { --entry-header-space: 125px; }
