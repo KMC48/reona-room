@@ -625,6 +625,9 @@ def room_controls(page):
         "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
     ])
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
+    hint = page.get_by_text("キャラクターをタッチしてみて", exact=True)
+    expect(hint).to_have_css("color", "rgb(102, 85, 63)")
+    expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
     wardrobe = page.locator(".stage-top .outfit-switch")
@@ -632,6 +635,8 @@ def room_controls(page):
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", key)
+        expect(hint).to_have_css("color", "rgb(255, 255, 255)")
+        expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     stage = page.locator(".stage")
     tower = page.get_by_role("radio", name="タワレコ", exact=True)
     tower.check()
@@ -657,6 +662,7 @@ def room_controls(page):
     expect(page.get_by_role("radio", name="暖色照明", exact=True)).to_be_checked()
     page.get_by_role("radio", name="標準", exact=True).check()
     toggle = page.locator(".focus-expression-toggle")
+    expect(hint).to_have_css("color", "rgb(102, 85, 63)")
     page.get_by_role("checkbox", name="表情ボタンを表示").uncheck()
     expect(toggle).to_be_hidden()
     page.get_by_role("checkbox", name="表情ボタンを表示").check()
