@@ -49,7 +49,7 @@ def apply_memory_layout(js, html, replace_once):
 
     # Keep the switch, voice status and state handler shared with full-screen mode.
     start = js.index('(0,r.jsxs)("div",{className:"voice-row"')
-    end = js.index('(0,r.jsxs)("p",{className:"connection-note"', start)
+    end = js.index('(0,r.jsx)("ul",{className:"connection-note"', start)
     audio = js[start:end].removesuffix(",")
     js = js[:start] + js[end:]
     layout = ']}),(0,r.jsxs)("div",{className:"room-layout"'

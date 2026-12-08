@@ -8,6 +8,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
 from check_personal_conversation import personal_conversation
+from room_display import MEET_MODE_ENABLED
 
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION_HEADING = "特典会でもらった言葉"
@@ -131,12 +132,17 @@ def room_labels(page):
     start = page.get_by_role("button", name="れおなに話しかける", exact=True)
     expect(start).to_be_visible() if page.viewport_size["width"] > 740 else expect(start).to_be_hidden()
     expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
-    expect(page.locator(".control-panel > :last-child").get_by_role("button", name="特典会モード")).to_be_visible()
+    expect(page).to_have_title("REONA ROOM")
+    expect(page.locator(".wordmark small")).to_have_count(0)
+    expect(page.get_by_role("button", name="特典会モード", exact=True)).to_have_count(int(MEET_MODE_ENABLED))
     expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
     expect(page.get_by_role("button", name="動画のセリフ", exact=True)).to_have_count(0)
-    note = page.locator(".connection-note")
-    for word in ("動画", "チェキ", "創作", "合成音声"):
-        expect(note).to_contain_text(word)
+    expect(page.locator("ul.connection-note > li")).to_have_text([
+        "「動画メッセージ」は制作者が特典会で受け取った動画の書き起こしです。",
+        "「チェキメッセージ」はチェキに書かれた言葉を読みやすく整えたものです。",
+        "ひとこと会話や表情のセリフは、SNSや特典会での言葉を参考に創作したものです。",
+        "読み上げには本人の声をベースに作った合成音声を使用しています。",
+    ])
 
 
 def originals(page):
@@ -288,6 +294,9 @@ def support_conversation(page):
     field.press("Enter")
     expect(page.locator(".dialogue-bubble a")).to_be_visible()
     expect(page.locator(".dialogue-bubble p")).to_contain_text("傷つけ")
+    if not MEET_MODE_ENABLED:
+        expect(page.locator(".focus-interactions .meet-trigger")).to_have_count(0)
+        return
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_role("button", name="10秒で開始").click()
@@ -441,6 +450,8 @@ def quotations(page):
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
     expect(page.locator(".memory-reading")).to_have_count(0)
+    if not MEET_MODE_ENABLED:
+        return
     page.reload(wait_until="domcontentloaded")
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
@@ -621,14 +632,16 @@ def room_controls(page):
     page.get_by_role("button", name="キャラクターのみの表示を終了").click()
     footer = page.locator(".focus-interactions")
     ticket = footer.get_by_role("button", name="特典会モード", exact=True)
-    chat = footer.get_by_role("textbox")
-    ticket_box = ticket.bounding_box()
-    chat_box = chat.bounding_box()
-    assert ticket_box["x"] + ticket_box["width"] <= chat_box["x"] + 1
-    assert ticket_box["y"] > page.viewport_size["height"] / 2
-    ticket.click()
-    expect(page.get_by_role("dialog")).to_be_visible()
-    page.get_by_role("button", name="特典会モードを閉じる").click()
+    if MEET_MODE_ENABLED:
+        ticket_box = ticket.bounding_box()
+        chat_box = footer.get_by_role("textbox").bounding_box()
+        assert ticket_box["x"] + ticket_box["width"] <= chat_box["x"] + 1
+        assert ticket_box["y"] > page.viewport_size["height"] / 2
+        ticket.click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        page.get_by_role("button", name="特典会モードを閉じる").click()
+    else:
+        expect(ticket).to_have_count(0)
     field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
     field.fill(QUOTE_LABEL)
     field.press("Enter")
@@ -685,7 +698,7 @@ def touch_typing(page):
                                            locale="ja-JP", reduced_motion="reduce")
     phone = ctx.new_page()
     phone.goto(page.url, wait_until="domcontentloaded")
-    expect(phone.get_by_role("button", name="特典会モード", exact=True)).to_be_enabled(timeout=35000)
+    expect(phone.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("のれおな・"), timeout=35000)
     phone.get_by_role("button", name="キャラクターを大きく表示").tap()
     field = phone.get_by_role("textbox", name="キャラクターへのメッセージ")
     expect(phone.locator(".focus-memory-toggle")).to_be_visible()
@@ -717,8 +730,43 @@ def readable_text(page):
     assert not small, small
 
 
+def full_body_view(page):
+    settings = page.get_by_role("button", name="背景選択", exact=True)
+    option = page.get_by_role("checkbox", name="全身を表示", exact=True)
+    settings.click()
+    expect(option).not_to_be_checked()
+    option.click()
+    expect(option).to_have_count(0)
+    stage = page.locator(".stage[data-full-body]")
+    expect(stage).to_be_visible()
+    # The outer rows of the actual rendered canvas must be clear at the head and shoes.
+    # Check for painted pixels near the bottom as well, so a blank canvas cannot pass.
+    def check_paint():
+        page.wait_for_function("""() => {
+          const c=document.querySelector('.character-canvas'), ctx=c.getContext('2d');
+          const h=c.height, w=c.width;
+          if (!w || h < 15) return false;
+          const opaque=(y, rows) => ctx.getImageData(0,y,w,rows).data.some((v,i)=>i%4===3&&v>130);
+          return !opaque(0,2) && !opaque(h-2,2) && opaque(Math.floor(h*.86),Math.floor(h*.13));
+        }""", timeout=12000)
+    for outfit in ("uniform", "stage", "sailor", "maid"):
+        choose(page, outfit)
+        expect(page.locator(".portrait-window")).to_have_attribute("aria-busy", "false")
+        check_paint()
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    check_paint()
+    settings.click()
+    expect(option).to_be_checked()
+    option.click()
+    expect(stage).to_have_count(0)
+    expect(page.locator(".room-focus")).to_be_visible()
+
+
 def meet_face(page):
     """Opening the meet-and-greet from the bottom of the page brings her face into view above the dialog."""
+    if not MEET_MODE_ENABLED:
+        expect(page.locator(".meet-trigger, .meet-dialog, .meet-entry")).to_have_count(0)
+        return
     page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
     page.get_by_role("button", name="特典会モード", exact=True).click()
     dialog = page.get_by_role("dialog")
@@ -810,7 +858,7 @@ def main():
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "smiles": smile_variants, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls,
-              "touch": touch_typing, "meet": meet_face, "text": readable_text}
+              "touch": touch_typing, "meet": meet_face, "text": readable_text, "framing": full_body_view}
     parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])
     args = parser.parse_args()
     with preview() as url, sync_playwright() as pw:
@@ -842,7 +890,7 @@ def main():
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
             for unit in (checks if args.unit == "all" else [args.unit]):
                 page.goto(url, wait_until="domcontentloaded")
-                expect(page.get_by_role("button", name="特典会モード", exact=True)).to_be_enabled(timeout=35000)
+                expect(page.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("のれおな・"), timeout=35000)
                 checks[unit](page)
                 print(unit, width, "PASS", flush=True)
             assert not errors, errors

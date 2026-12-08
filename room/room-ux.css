@@ -1,5 +1,18 @@
 /* The conversation log keeps scrolling inside its own box (decided 2026-12-06). */
 
+.control-panel ul.connection-note {
+  margin-block: 14px 0;
+  padding-inline-start: 1.45em;
+  list-style: disc outside;
+}
+.connection-note li + li { margin-block-start: .45em; }
+
+.room:is(.room, [data-chat-viewport]) .stage[data-full-body] > .portrait-window {
+  inset: var(--body-top, 0px) auto var(--body-bottom, 0px) 0;
+  width: var(--body-width, 100%);
+  height: auto;
+}
+
 /* With two everyday smiles, the last row pairs teary eyes and the wider stage control. */
 .emotion-section .emotion-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .emotion-section .emotion-grid .stage-smile-button {

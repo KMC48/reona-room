@@ -14,6 +14,7 @@ from conversation_entry import install as install_conversation_entry
 from room_ux import room_ux
 from smile_render import install as install_smile_render
 from smile_controls import install as install_smile_controls
+from room_display import install as install_room_display
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -140,18 +141,20 @@ def attribution(js, html):
     ]
     for before, after in changes:
         js = sub_once(js, before, after)
-    source_note = f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。ひとこと会話や表情のセリフは創作です。一部に、特典会の言葉やSNSの投稿からヒントをもらっています。'
-    voice_note = '読み上げには合成音声を使用しています。'
-    js = sub_once(js, 'セリフは全て創作です。', source_note)
-    js = sub_once(js, '参考音声をもとにした合成音声です。', voice_note)
+    notes = [
+        f'「{VIDEO_LABEL}」は制作者が特典会で受け取った動画の書き起こしです。',
+        f'「{CHEKI_LABEL}」はチェキに書かれた言葉を読みやすく整えたものです。',
+        'ひとこと会話や表情のセリフは、SNSや特典会での言葉を参考に創作したものです。',
+        '読み上げには本人の声をベースに作った合成音声を使用しています。',
+    ]
+    js = sub_once(js, '(0,r.jsxs)("p",{className:"connection-note",children:["セリフは全て創作です。",(0,r.jsx)("br",{}),"参考音声をもとにした合成音声です。"]})',
+                  '(0,r.jsx)("ul",{className:"connection-note",children:' + json.dumps(notes, **COMPACT)
+                  + '.map(note=>(0,r.jsx)("li",{children:note},note))})')
     js = sub_once(js, 'ひと息つく、そのとなり。', EXPRESSION_HEADING)
     # Replace these elements by ID/class so a rebuild also updates previously generated HTML.
-    for element, content, closing in [
-        ('<p class="connection-note">', escape(source_note) + '<br/>' + escape(voice_note), '</p>'),
-    ]:
-        html, count = re.subn(re.escape(element) + r'.*?' + re.escape(closing),
-                              lambda _: element + content + closing, html, flags=re.S)
-        assert count == 1
+    note_list = '<ul class="connection-note">' + ''.join(f'<li>{escape(note)}</li>' for note in notes) + '</ul>'
+    html, count = re.subn(r'<(p|ul) class="connection-note">.*?</\1>', lambda _: note_list, html, flags=re.S)
+    assert count == 1
     html, count = re.subn(r'(<h[12] id="emotion-heading">).*?(</h[12]>)',
                           lambda m: m[1] + escape(EXPRESSION_HEADING) + m[2], html)
     assert count == 1
@@ -238,6 +241,7 @@ def build():
     js, html = install_conversation_entry(js, html, sub_once)
     js = room_ux(js, sub_once)
     js, html = install_smile_controls(js, html, sub_once)
+    js, html = install_room_display(js, html, sub_once)
     required = {line["text"] for line in video + cheki}
     required.update(memory_lines.values())
     required.update(text for topic in topics for text in topic["lines"])
@@ -251,9 +255,11 @@ def build():
     (CHUNKS / page).write_bytes(js_bytes)
     (STYLES / style).write_bytes(css_bytes)
     # The HTML and Next navigation/flight payloads must point at the same files.
-    for path in [entry, *ROOT.glob("*.txt")]:
+    for path in [entry, *ROOT.glob("*.txt"), *(ROOT / "404").glob("*.html"), ROOT / "404.html",
+                 *(ROOT / "_not-found").glob("*.html"), *(ROOT / "_not-found").glob("*.txt")]:
         old = path.read_bytes()
         updated = (html.encode() if path == entry else old).replace(previous_js.encode(), page.encode()).replace(previous_css.encode(), style.encode())
+        updated = updated.replace("REONA ROOM — れおなの非公式ファンアート".encode(), b"REONA ROOM")
         if updated != old:
             path.write_bytes(updated)
     # Cached HTML can still request previous content-addressed assets.

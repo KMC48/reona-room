@@ -43,7 +43,7 @@ def panel_html(panel):
         + archive
         + '<details class="emotion-section"><summary><h2 id="emotion-heading">表情を選択</h2></summary>'
         + grid + '</details>'
-        + panel[panel.index('<p class="connection-note">'):]
+        + panel[panel.index('<ul class="connection-note">'):]
     )
 
 
@@ -66,7 +66,7 @@ def install(js, html, replace):
 
     emotion, archive, chat, quotes = [js.index(section(name)) for name in
                                      ("emotion-section", "memory-section", "conversation-section", "quotes-section")]
-    note = js.index('(0,r.jsxs)("p",{className:"connection-note"', quotes)
+    note = js.index('(0,r.jsx)("ul",{className:"connection-note"', quotes)
     emotion_grid = js[js.index('(0,r.jsx)("div",{className:"emotion-grid"', emotion):archive].removesuffix("]}),")
     archive_js = js[archive:chat]
     history_and_form = js[js.index("U.length>0&&", chat):quotes].removesuffix("]}),")
