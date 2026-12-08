@@ -525,6 +525,8 @@ def voice(page):
     switch = page.locator(".stage-voice")
     switch.click()
     expect(switch).to_have_attribute("aria-pressed", "true")
+    greeting = json.loads((ROOT / "room/memory-lines.json").read_bytes())["opening"]
+    page.wait_for_function("file => playedClips.some(url => url.endsWith('/'+file))", arg=bank[greeting]["file"])
     choose_expression(page, "むくれる")
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
@@ -555,7 +557,9 @@ def voice(page):
       window.speechSynthesis.getVoices = () => [{name: 'Test Japanese', lang: 'ja-JP'}];
       window.speechSynthesis.speak = utterance => { window.testUtterance = utterance; window.spokenText = utterance.text; };
     }""")
+    page.get_by_role("button", name="会話を終える", exact=True).click()
     switch.click()
+    assert page.evaluate("window.spokenText") == "来てくれてありがとう。今日はどんなはなし、しよっか？"
     card = next(line for line in cheki if line["source"] == "C10")
     expect(send(page, "C10").locator("p")).to_have_text(card["text"])
     assert page.evaluate("window.spokenText") == "ワンチャン今日もパスではいれそう"

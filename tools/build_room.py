@@ -160,12 +160,18 @@ def voice_bank(js, required_texts):
     missing = required_texts - bank.keys()
     assert not missing, f"Missing voice recordings: {sorted(missing)}"
     clips = {}
+    readings = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
         clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii")]
+        if "reading" in entry:
+            readings[text] = entry["reading"]
+    js = sub_once(js, "new SpeechSynthesisUtterance(e)",
+                  "new SpeechSynthesisUtterance(recordedReadings.get(e) ?? chekiLines.find(line => line.text === e)?.reading ?? e)")
     begin = js.index("const recordedReonaLines=")
     end = js.index(";\nfunction stopReonaAudio", begin)
-    return js[:begin] + "const recordedReonaLines=" + json.dumps(clips, **COMPACT) + js[end:]
+    overrides = "const recordedReadings=new Map(" + json.dumps(list(readings.items()), **COMPACT) + ");\n"
+    return js[:begin] + overrides + "const recordedReonaLines=" + json.dumps(clips, **COMPACT) + js[end:]
 
 
 def build():
@@ -205,8 +211,6 @@ def build():
     assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
     dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
-    js = sub_once(js, "new SpeechSynthesisUtterance(e)",
-                  "new SpeechSynthesisUtterance(chekiLines.find(line => line.text === e)?.reading ?? e)")
     js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
