@@ -17,13 +17,13 @@
   min-width: 0;
   margin: 0 5px 0 auto;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 55%);
+  border: 1px solid #d8c8b2;
   border-radius: 12px;
-  color: white;
-  background: rgb(29 43 64 / 84%);
+  color: #655041;
+  background: #fffdf6ed;
 }
 .stage .stage-voice svg { width: 23px; height: 23px; }
-.stage .stage-voice:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.stage .stage-voice:focus-visible { outline: 2px solid #86505a; outline-offset: 2px; }
 .stage .stage-voice:disabled { opacity: .55; }
 .stage-top > .voice-note {
   position: absolute;
