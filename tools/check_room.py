@@ -134,6 +134,8 @@ def room_labels(page):
     expect(page.locator("header").get_by_role("switch", name="キャラクター音声")).to_be_visible()
     expect(page).to_have_title("REONA ROOM")
     expect(page.locator(".wordmark small")).to_have_count(0)
+    expect(page.locator(".stage > .character-name")).to_have_count(0)
+    expect(page.locator(".dialogue-meta > span:first-child")).to_have_text("れおな")
     expect(page.get_by_role("button", name="特典会モード", exact=True)).to_have_count(int(MEET_MODE_ENABLED))
     expect(page.get_by_role("combobox", name="チェキを選ぶ")).to_have_count(0)
     expect(page.get_by_role("button", name="動画のセリフ", exact=True)).to_have_count(0)
@@ -481,6 +483,8 @@ def quotations(page):
 
 def voice(page):
     open_expressions(page)
+    meter = page.locator(".dialogue-meta .waveform")
+    expect(meter).to_have_count(0)
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
     daily = json.loads((ROOT / "room/original-dialogue.json").read_bytes())
     quotes = json.loads((ROOT / "room/video-lines.json").read_bytes())
@@ -523,6 +527,7 @@ def voice(page):
     page.locator(".emotion-grid button").filter(has_text="むくれる").click()
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
+    expect(meter).to_be_visible()
     prompts = [("おはよう", daily[1]["lines"][0]), ("もう消えたい", support["check"][0])]
     prompts.extend((QUOTE_LABEL, line["text"]) for line in quotes)
     prompts.extend((CHEKI_LABEL, line["text"]) for line in cheki)
@@ -530,6 +535,10 @@ def voice(page):
         expect(send(page, prompt).locator("p")).to_have_text(wanted)
         page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))", arg=bank[wanted]["file"])
     assert page.evaluate("!lastVoicePlayer.paused")
+    expect(meter).to_be_visible()
+    page.evaluate("lastVoicePlayer.currentTime = lastVoicePlayer.duration - .08")
+    page.wait_for_function("lastVoicePlayer.ended")
+    expect(meter).to_have_count(0)
     switch.click()
     expect(switch).not_to_be_checked()
     page.wait_for_function("lastVoicePlayer.paused && !lastVoicePlayer.hasAttribute('src')")
@@ -537,17 +546,23 @@ def voice(page):
     check_collection_item(page, CHEKI_LABEL, cheki[0])
     page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
     assert page.evaluate("playAttempts") == before, "A muted cheki must not start another clip"
+    expect(meter).to_have_count(0)
     # Exercise the Japanese device voice on a browser without MP3 playback.
     page.evaluate("""() => {
       window.Audio = undefined;
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       window.speechSynthesis.getVoices = () => [{name: 'Test Japanese', lang: 'ja-JP'}];
-      window.speechSynthesis.speak = utterance => { window.spokenText = utterance.text; };
+      window.speechSynthesis.speak = utterance => { window.testUtterance = utterance; window.spokenText = utterance.text; };
     }""")
     switch.click()
     card = next(line for line in cheki if line["source"] == "C10")
     expect(send(page, "C10").locator("p")).to_have_text(card["text"])
     assert page.evaluate("window.spokenText") == "ワンチャン今日もパスではいれそう"
+    expect(meter).to_have_count(0)
+    page.evaluate("testUtterance.onstart()")
+    expect(meter).to_be_visible()
+    page.evaluate("testUtterance.onend()")
+    expect(meter).to_have_count(0)
     switch.click()
 
 

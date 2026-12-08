@@ -7,6 +7,18 @@
 }
 .connection-note li + li { margin-block-start: .45em; }
 
+.stage .stage-bottom > span:first-child {
+  padding: 3px 9px;
+  border-radius: 5px;
+  background-color: rgb(255 252 246 / 90%);
+  line-height: 1.55;
+}
+.stage[data-room-scene] .stage-bottom > span:first-child {
+  color: #fffdf7;
+  background-color: rgb(36 27 33 / 83%);
+  text-shadow: none;
+}
+
 .room:is(.room, [data-chat-viewport]) .stage[data-full-body] > .portrait-window {
   inset: var(--body-top, 0px) auto var(--body-bottom, 0px) 0;
   width: var(--body-width, 100%);

@@ -9,6 +9,9 @@ MEET_PLACEHOLDER = '<div class="meet-entry"><button type="button" class="meet-tr
 def install(js, html, replace):
     html = html.replace('<small>れおな · CHARACTER ROOM</small>', '')
     js = replace(js, r',(0,r.jsx)("small",{children:"れおな \xb7 CHARACTER ROOM"})', '')
+    html = html.replace('<div class="character-name"><span>れおな</span></div>', '')
+    js = replace(js, '(0,r.jsx)("div",{className:"character-name",children:(0,r.jsx)("span",{children:"れおな"})}),', '')
+    js, html = playback_indicator(js, html, replace)
 
     if MEET_MODE_ENABLED:
         if MEET_PLACEHOLDER not in html:
@@ -41,4 +44,32 @@ const [roomScene, setRoomScene]''')
     js = replace(js, 'if(et&&!V&&!eh&&', 'if(previousFullBody!==ee.fullBody){V=true;previousFullBody=ee.fullBody;}if(et&&!V&&!eh&&')
     js = replace(js, 'Math.min(J/1100,(Z-40)/1120)', 'Math.min(J/1100,ee.fullBody?(Z-12)/portraitHeight:(Z-40)/1120)')
     js = replace(js, 'x:J/2-512*G,y:24}', 'x:J/2-512*G,y:ee.fullBody?6:24}')
+    return js, html
+
+
+def playback_indicator(js, html, replace):
+    # The bubble also types silent captions. Only actual media/speech events light its meter.
+    html = html.replace('<span class="waveform" aria-hidden="true">' + '<i></i>' * 5 + '</span>', '')
+    js = replace(js, 'const [meetOpen, setMeetOpen]', '''const [messagePlaying, setMessagePlaying] = (0,n.useState)(false);
+const [meetOpen, setMeetOpen]''')
+    js = replace(js, '(0,r.jsxs)("span",{className:"waveform"', 'messagePlaying&&(0,r.jsxs)("span",{className:"waveform"')
+    js = replace(js, 'speechClock.current=clock;stopReonaAudio(voiceMedia);', '''clock.setPlaying = value => {
+  if (z.current === a) setMessagePlaying(value);
+};
+clock.setPlaying(false);
+speechClock.current=clock;stopReonaAudio(voiceMedia);''')
+    js = replace(js, 'player.onwaiting = player.onstalled = null;', 'player.onwaiting = player.onstalled = player.onpause = null;')
+    js = replace(js, 'player.onplaying = () => { if (live) clearTimeout(timeout); };', '''player.onplaying = () => {
+    if (!live) return;
+    clearTimeout(timeout);
+    clock.setPlaying(true);
+  };
+  player.onpause = () => clock.setPlaying(false);''')
+    js = replace(js, 'player.onwaiting = player.onstalled = guard;', '''player.onwaiting = () => { clock.setPlaying(false); guard(); };
+  player.onstalled = guard;''')
+    js = replace(js, 'const systemVoice=()=>{\nif(z.current!==a)return;', 'const systemVoice=()=>{\nif(z.current!==a)return;\nclock.setPlaying(false);')
+    js = replace(js, 'clock.native=true;clock.started=', 'clock.setPlaying(true);clock.native=true;clock.started=')
+    js = replace(js, '},i.onend=r,i.onerror=', '},i.onpause=()=>clock.setPlaying(false),i.onresume=()=>clock.setPlaying(true),i.onend=r,i.onerror=')
+    js = replace(js, 'let r=()=>{z.current===a&&c(!1)};', 'let r=()=>{clock.setPlaying(false);z.current===a&&c(!1)};')
+    js = replace(js, 'const stopRoomSpeech = (0,n.useCallback)(() => {', 'const stopRoomSpeech = (0,n.useCallback)(() => {\n  setMessagePlaying(false);')
     return js, html
