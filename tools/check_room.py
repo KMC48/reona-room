@@ -182,6 +182,29 @@ def personal_expressions(page):
         expect(bubble.locator("p")).not_to_have_text(expressions[emotion][0])
 
 
+def portrait_tap(page):
+    avatar = page.locator(".character-canvas")
+    caption = page.locator(".dialogue-bubble p")
+    for mode, labels in (
+        ("通常", ["いつもの", "照れる", "笑う①", "笑う②", "むくれる", "手を振る", "うるうる"]),
+        ("拡大", ["ステージ笑顔", "ステージ笑顔"]),
+        ("全画面", ["手を振る"]),
+    ):
+        if mode == "拡大":
+            page.get_by_role("button", name="キャラクターを大きく表示").click()
+        if mode == "全画面":
+            page.get_by_role("button", name="全画面表示にする").click()
+        for label in labels:
+            choose_expression(page, label)
+            expect(avatar).to_have_attribute("aria-label", re.compile(label))
+            pose = avatar.get_attribute("aria-label")
+            for _ in range(2):
+                previous = caption.inner_text()
+                avatar.click()
+                expect(caption).not_to_have_text(previous)
+                expect(avatar).to_have_attribute("aria-label", pose)
+
+
 def smile_variants(page):
     normal = open_expressions(page)
     avatar = page.locator(".character-canvas")
@@ -529,6 +552,11 @@ def voice(page):
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
     expect(meter).to_be_visible()
+    page.locator(".character-canvas").click()
+    next_caption = page.locator(".dialogue-bubble p")
+    expect(next_caption).not_to_have_text(expressions["angry"][0])
+    page.wait_for_function("file => playedClips.some(url => url.endsWith('/'+file))",
+                           arg=bank[next_caption.inner_text()]["file"])
     prompts = [("おはよう", daily[1]["lines"][0]), ("もう消えたい", support["check"][0])]
     prompts.extend((QUOTE_LABEL, line["text"]) for line in quotes)
     prompts.extend((CHEKI_LABEL, line["text"]) for line in cheki)
@@ -763,6 +791,12 @@ def touch_typing(page):
     phone.goto(page.url, wait_until="domcontentloaded")
     expect(phone.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("のれおな・"), timeout=35000)
     phone.get_by_role("button", name="キャラクターを大きく表示").tap()
+    choose_expression(phone, "手を振る")
+    caption = phone.locator(".dialogue-bubble p")
+    previous = caption.inner_text()
+    phone.locator(".character-canvas").tap()
+    expect(caption).not_to_have_text(previous)
+    expect(phone.locator(".character-canvas")).to_have_attribute("aria-label", re.compile("手を振る"))
     field = phone.get_by_role("textbox", name="キャラクターへのメッセージ")
     expect(phone.locator(".focus-memory-toggle")).to_be_visible()
     resting = field.bounding_box()["y"]
@@ -919,7 +953,7 @@ def mobile_conversation(browser, url):
 def main():
     parser = argparse.ArgumentParser()
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
-              "expressions": personal_expressions, "smiles": smile_variants, "support": support_conversation,
+              "expressions": personal_expressions, "portrait-tap": portrait_tap, "smiles": smile_variants, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls, "picker": shared_expression_menu,
               "touch": touch_typing, "meet": meet_face, "text": readable_text, "framing": full_body_view}
     parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])

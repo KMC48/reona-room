@@ -17,6 +17,7 @@ function expressionFaceLabel(id) {
 }
 function stageAudienceReply(''')
     js = replace(js, '${I.find(e=>e.id===t)?.label}', '${expressionFaceLabel(t)}')
+    js = replace(js, 'onTouch:()=>{A(!1),q("shy")}', 'onTouch:()=>{A(false);q(e)}')
     js = replace(js, 'let s=a||chooseCareLine(H.current,"expression-"+e,expressionReplies[e]);',
                  '''const linesFor = e === "happyTeeth" ? "happy" : expressionChoiceId(e);
   let s=a||chooseCareLine(H.current,"expression-"+linesFor,expressionReplies[linesFor]);''')
