@@ -25,19 +25,24 @@ def choose(page, key):
 
 
 def open_expressions(page):
-    panel = page.locator("details.emotion-section")
-    if not panel.evaluate("el => el.open"):
-        panel.locator("summary").click()
+    toggle = page.locator(".stage .focus-expression-toggle")
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
+    return page.get_by_role("group", name="表情の選択")
+
+
+def choose_expression(page, label):
+    open_expressions(page).get_by_role("button", name=label, exact=True).click()
+    expect(page.locator(".focus-expression-toggle")).to_have_attribute("aria-expanded", "false")
 
 
 def wardrobes(page):
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
     avatar = page.locator(".character-canvas")
     for key, item in outfits.items():
-        open_expressions(page)
         choose(page, key)
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
-        page.locator(".emotion-grid button").filter(has_text="手を振る").click()
+        choose_expression(page, "手を振る")
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな・手を振る"))
         page.wait_for_function("key => localStorage.getItem('reona-room.outfit') === key", arg=key)
         page.reload(wait_until="domcontentloaded")
@@ -46,14 +51,13 @@ def wardrobes(page):
 
 
 def maid_ruffle(page):
-    open_expressions(page)
     choose(page, "maid")
     avatar = page.locator(".character-canvas")
     expect(avatar).to_have_attribute("aria-label", re.compile("メイド服"), timeout=35000)
     page.evaluate((ROOT / "tools/check_maid_ruffle.js").read_text("utf8"))
     page.emulate_media(reduced_motion="no-preference")
     try:
-        page.locator(".emotion-grid button").filter(has_text="手を振る").click()
+        choose_expression(page, "手を振る")
         page.wait_for_function("maidRuffleCheck.frames >= 36", timeout=35000)
         result = page.evaluate("maidRuffleCheck")
         assert result["worstMean"] < 3, f"Finger gap displaced the white ruffle: {result}"
@@ -62,7 +66,6 @@ def maid_ruffle(page):
 
 
 def outfit_poses(page):
-    open_expressions(page)
     page.locator(".portrait-window[aria-busy='false']").wait_for(timeout=35000)
     # Looking at the body canvas catches a changed face on the wrong arm pose.
     page.evaluate("""() => {
@@ -83,7 +86,6 @@ def outfit_poses(page):
                                arg=f"{key}{suffix}.webp", timeout=35000)
 
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
-    buttons = page.locator(".emotion-grid button")
     for key, outfit in outfits.items():
         choose(page, key)
         expect(page.locator(".character-canvas")).to_have_attribute(
@@ -91,7 +93,7 @@ def outfit_poses(page):
         for label, suffix in [("笑う②", ""), ("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
                               ("ステージ笑顔", "-stage-smile"),
                               ("手を振る", "-wave"), ("いつもの", "")]:
-            buttons.filter(has_text=label).click()
+            choose_expression(page, label)
             expect_painting(key, suffix)
     choose(page, "sailor")
     expect_painting("sailor", "")
@@ -118,7 +120,8 @@ def send(page, words):
 
 
 def room_labels(page):
-    expect(page.get_by_role("heading", name="表情を選択", exact=True)).to_be_visible()
+    expect(page.locator(".stage .focus-expression-toggle")).to_be_visible()
+    expect(page.locator(".stage-bottom .emotion-tag")).to_have_count(0)
     section = page.get_by_role("region", name=COLLECTION_HEADING, exact=True)
     expect(section.get_by_role("heading", name=COLLECTION_HEADING, exact=True)).to_be_visible()
     expect(section.locator("#memory-heading + .memory-guide")).to_have_text(
@@ -166,24 +169,21 @@ def originals(page):
 
 
 def personal_expressions(page):
-    open_expressions(page)
     expressions = json.loads((ROOT / "room/expression-dialogue.json").read_bytes())
     labels = {"neutral":"いつもの", "shy":"照れる", "happy":"笑う①", "angry":"むくれる",
               "wave":"手を振る", "cry":"うるうる", "stageSmile":"ステージ笑顔"}
     bubble = page.locator(".dialogue-bubble")
     for emotion, label in labels.items():
-        button = page.locator(".emotion-grid button").filter(has_text=label)
-        button.click()
+        choose_expression(page, label)
         expect(bubble.locator("p")).to_have_text(expressions[emotion][0])
         expect(bubble.locator(".quote-source")).to_have_count(0)
-        button.click()
+        choose_expression(page, label)
         expect(bubble.locator("p")).not_to_have_text(expressions[emotion][0])
 
 
 def smile_variants(page):
-    open_expressions(page)
+    normal = open_expressions(page)
     avatar = page.locator(".character-canvas")
-    normal = page.locator(".emotion-grid")
     # Sample the composited face sent to both renderers. This also catches an
     # expression whose accessible label changes while its eye or mouth tiles don't.
     page.evaluate("""() => {
@@ -206,7 +206,7 @@ def smile_variants(page):
 
     def select(label, expected):
         serial = page.evaluate("window.facePaint")
-        normal.get_by_role("button", name=re.compile(label)).click()
+        choose_expression(page, label)
         expect(avatar).to_have_attribute("aria-label", re.compile(expected))
         page.wait_for_function("serial => window.facePaint > serial", arg=serial)
 
@@ -231,7 +231,7 @@ def smile_variants(page):
     assert stage_eyes[0] != stage_eyes[1] and stage_eyes[0] == stage_eyes[2]
     select("照れる", "照れる")
     select("ステージ笑顔", "ステージ笑顔.*開け")
-    expect(normal.locator('[aria-pressed="true"] span')).to_have_text("ステージ笑顔")
+    expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · ステージ笑顔")
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     page.get_by_role("button", name="全画面表示にする").click()
     for eyes in ("閉じ", "開け"):
@@ -347,8 +347,7 @@ def check_collection_item(page, label, line):
     assert page.locator(".chat-message.user").count() <= users, "A collection button must not log words for the visitor"
     if label == CHEKI_LABEL:
         expressions = {"neutral": "いつもの", "happy": "笑う①", "shy": "照れる", "wave": "手を振る"}
-        active = page.locator('.emotion-grid button[aria-pressed="true"] span')
-        expect(active).to_have_text(expressions[line["emotion"]])
+        expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · " + expressions[line["emotion"]])
     return check_bubble(page, line)
 
 
@@ -434,7 +433,7 @@ def quotations(page):
     picker.select_option("C58")
     check_bubble(page, cheki[wave_index])
     expect(picker).to_have_value("C58")
-    expect(page.locator('.emotion-grid button[aria-pressed="true"] span')).to_have_text("手を振る")
+    expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · 手を振る")
     check_collection_item(page, QUOTE_LABEL, first)
     expect(picker).to_have_count(0)
     check_collection_item(page, CHEKI_LABEL, cheki[(wave_index + 1) % len(cheki)])
@@ -482,7 +481,6 @@ def quotations(page):
 
 
 def voice(page):
-    open_expressions(page)
     meter = page.locator(".dialogue-meta .waveform")
     expect(meter).to_have_count(0)
     bank = json.loads((ROOT / "voice/index.json").read_bytes())
@@ -524,7 +522,7 @@ def voice(page):
     switch = page.locator("header").get_by_role("switch", name="キャラクター音声")
     switch.click()
     expect(switch).to_be_checked()
-    page.locator(".emotion-grid button").filter(has_text="むくれる").click()
+    choose_expression(page, "むくれる")
     page.wait_for_function("file => window.playedClips.some(url=>url.endsWith('/'+file))",
                            arg=bank[expressions["angry"][0]]["file"])
     expect(meter).to_be_visible()
@@ -564,6 +562,44 @@ def voice(page):
     page.evaluate("testUtterance.onend()")
     expect(meter).to_have_count(0)
     switch.click()
+
+
+def shared_expression_menu(page):
+    labels = ["いつもの", "照れる", "笑う①", "笑う②", "むくれる", "手を振る", "うるうる", "ステージ笑顔"]
+    toggle = page.locator(".stage .focus-expression-toggle")
+    for mode in ("通常", "拡大", "全画面"):
+        if mode == "拡大":
+            page.get_by_role("button", name="キャラクターを大きく表示").click()
+        if mode == "全画面":
+            page.get_by_role("button", name="全画面表示にする").click()
+            assert page.evaluate("!!document.fullscreenElement")
+        expect(page.locator(".emotion-section, .emotion-tag")).to_have_count(0)
+        expect(toggle).to_have_count(1)
+        menu = open_expressions(page)
+        assert menu.get_by_role("button").all_text_contents() == labels + ["おまかせ再生"]
+        assert menu.evaluate("""list => {
+          const stage = list.closest('.stage').getBoundingClientRect();
+          const bar = list.closest('.stage').querySelector('.stage-top').getBoundingClientRect();
+          const toggle = list.previousElementSibling.getBoundingClientRect();
+          const box = list.getBoundingClientRect();
+          return toggle.top >= bar.bottom - 1 && Math.abs(toggle.right - bar.right) < 20 &&
+            Math.abs(box.right - toggle.right) < 2 && box.top >= toggle.bottom &&
+            box.bottom <= stage.bottom && getComputedStyle(list).flexDirection === 'column';
+        }"""), f"The picker must open inside the top right of the portrait ({mode})"
+        menu.get_by_role("button", name="おまかせ再生").click()
+        menu = open_expressions(page)
+        stop = menu.get_by_role("button", name="再生を止める")
+        expect(stop).to_have_attribute("aria-pressed", "true")
+        stop.click()
+        choose_expression(page, "笑う②")
+        expect(toggle).to_have_text("表情 · 笑う②")
+        menu = open_expressions(page)
+        expect(menu.get_by_role("button", name="笑う②")).to_have_attribute("aria-pressed", "true")
+        toggle.press("Escape")
+        expect(toggle).to_be_focused()
+        expect(menu).to_have_count(0)
+        if mode == "全画面":
+            assert page.evaluate("!!document.fullscreenElement")
 
 
 def room_controls(page):
@@ -621,9 +657,9 @@ def room_controls(page):
     expect(page.get_by_role("radio", name="暖色照明", exact=True)).to_be_checked()
     page.get_by_role("radio", name="標準", exact=True).check()
     toggle = page.locator(".focus-expression-toggle")
-    page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").uncheck()
+    page.get_by_role("checkbox", name="表情ボタンを表示").uncheck()
     expect(toggle).to_be_hidden()
-    page.get_by_role("checkbox", name="拡大時の表情ボタンを表示").check()
+    page.get_by_role("checkbox", name="表情ボタンを表示").check()
     expect(toggle).to_be_visible()
     settings.click()  # close the display menu
     # The expression list stays folded behind one button and closes after a choice.
@@ -631,7 +667,7 @@ def room_controls(page):
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     rail = page.get_by_role("group", name="表情の選択")
-    expect(rail.get_by_role("button")).to_have_count(8)
+    expect(rail.get_by_role("button")).to_have_count(9)
     rail.get_by_role("button", name="照れる", exact=True).click()
     expect(page.locator(".focus-controls")).to_have_count(0)
     expect(toggle).to_have_text("表情 · 照れる")
@@ -872,7 +908,7 @@ def main():
     parser = argparse.ArgumentParser()
     checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "smiles": smile_variants, "support": support_conversation,
-              "quotations": quotations, "voice": voice, "controls": room_controls,
+              "quotations": quotations, "voice": voice, "controls": room_controls, "picker": shared_expression_menu,
               "touch": touch_typing, "meet": meet_face, "text": readable_text, "framing": full_body_view}
     parser.add_argument("unit", choices=[*checks, "mobile-chat", "personal", "all"])
     args = parser.parse_args()
@@ -890,9 +926,8 @@ def main():
             page = initial.new_page()
             page.goto(url)
             assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
-            assert page.locator(".emotion-grid button span").all_text_contents() == [
-                "いつもの", "照れる", "笑う①", "笑う②", "むくれる", "手を振る", "うるうる", "ステージ笑顔"
-            ]
+            expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
+            expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
             room_labels(page)
             initial.close()
             print("Initial HTML PASS", flush=True)

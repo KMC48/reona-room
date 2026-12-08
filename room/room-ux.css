@@ -25,13 +25,6 @@
   height: auto;
 }
 
-/* With two everyday smiles, the last row pairs teary eyes and the wider stage control. */
-.emotion-section .emotion-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.emotion-section .emotion-grid .stage-smile-button {
-  grid-column: span 2;
-  height: auto !important;
-}
-
 /* Readable on a phone: text people need to read is at least 12px and at least 4.5:1 against the paper.
    The faint "Reona" / "A LITTLE MOMENT" watermark and the logo star stay as decoration. */
 .wordmark small,
@@ -67,19 +60,28 @@
 }
 .quote-buttons button { color: #53563f; }
 
-/* Expanded view: one button opens the expression list under it. */
-.room-focus .focus-expressions {
+/* The expression picker belongs to the portrait in every viewing mode. */
+.stage .focus-expressions {
   position: absolute;
   z-index: 20;
   top: calc(max(12px, env(safe-area-inset-top)) + 49px);
-  right: var(--room-right);
+  right: 17px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 160px);
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 64px);
 }
-.room-focus .focus-expression-toggle {
+.room-focus .stage .focus-expressions {
+  right: var(--room-right);
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 140px);
+}
+.room:not(.room-focus) .stage-top { z-index: 21; }
+@media (max-width: 740px) {
+  .stage .focus-expressions { right: 10px; }
+}
+.stage .focus-expression-toggle {
+  flex: none;
   min-height: 38px;
   padding: 0 14px;
   border: 1px solid #d8c8b2;
@@ -91,23 +93,42 @@
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.room-focus .focus-expression-toggle[aria-expanded=true] {
+.stage .focus-expression-toggle[aria-expanded=true] {
   color: #fff;
   border-color: #754452;
   background: #754452;
 }
-.room-focus .focus-expression-toggle:focus-visible,
-.room-focus .focus-expressions .focus-controls button:focus-visible {
+.stage .focus-expression-toggle:focus-visible,
+.stage .focus-expressions .focus-controls button:focus-visible {
   outline: 2px solid #86505a;
   outline-offset: 2px;
 }
-.room-focus .focus-expressions .focus-controls {
+.stage .focus-expressions .focus-controls {
   position: static;
   inset: auto;
   min-height: 0;
   max-height: none;
   flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: max-content;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: none;
+  gap: 5px;
+  padding: 6px;
 }
+.stage .focus-controls button {
+  flex: none;
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+.stage .focus-controls .expression-autoplay {
+  margin-top: 3px;
+}
+.room:is([data-chat-viewport="short"], [data-chat-viewport="compact"]):has(.chat-form input:focus) .focus-expressions,
 .room.room-visual-only .focus-expressions,
 .room-meeting .focus-expressions,
 .room-typing .focus-expressions {

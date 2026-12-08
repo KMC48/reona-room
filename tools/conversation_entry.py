@@ -31,9 +31,6 @@ def panel_html(panel):
     form = fragment(r'<form class="chat-form".*?</form>')
     archive = fragment(r'<section class="memory-section".*?</section>')
     quote_buttons = fragment(r'<div class="quote-buttons">.*?</div>')
-    emotion = fragment(r'<(?:section|details) class="emotion-section".*?</(?:section|details)>')
-    # The existing expression buttons and playback switch stay inside the disclosure.
-    grid = emotion[emotion.index('<div class="emotion-grid">'):emotion.rindex('</')]
     return (
         '<section class="conversation-section" aria-labelledby="conversation-heading">'
         '<div class="conversation-heading"><h1 id="conversation-heading">ひとこと会話</h1></div>'
@@ -41,8 +38,6 @@ def panel_html(panel):
         + f'<details class="chat-more"><summary>{MORE_LABEL}</summary>'
         + suggestions(MORE_STARTERS, static=True) + quote_buttons + '</details></section>'
         + archive
-        + '<details class="emotion-section"><summary><h2 id="emotion-heading">表情を選択</h2></summary>'
-        + grid + '</details>'
         + panel[panel.index('<ul class="connection-note">'):]
     )
 
@@ -67,7 +62,6 @@ def install(js, html, replace):
     emotion, archive, chat, quotes = [js.index(section(name)) for name in
                                      ("emotion-section", "memory-section", "conversation-section", "quotes-section")]
     note = js.index('(0,r.jsx)("ul",{className:"connection-note"', quotes)
-    emotion_grid = js[js.index('(0,r.jsx)("div",{className:"emotion-grid"', emotion):archive].removesuffix("]}),")
     archive_js = js[archive:chat]
     history_and_form = js[js.index("U.length>0&&", chat):quotes].removesuffix("]}),")
     quote_buttons = js[js.index('(0,r.jsx)("div",{className:"quote-buttons"', quotes):note].removesuffix("]}),")
@@ -86,10 +80,7 @@ def install(js, html, replace):
         f'(0,r.jsx)("summary",{{children:"{MORE_LABEL}"}}),' + suggestions(MORE_STARTERS) + ','
         + quote_buttons + ']})]}),'
     )
-    expression_js = ('(0,r.jsxs)("details",{className:"emotion-section",children:['
-                     '(0,r.jsx)("summary",{children:(0,r.jsx)("h2",{id:"emotion-heading",children:"表情を選択"})}),'
-                     + emotion_grid + ']}),')
-    js = js[:emotion] + conversation_js + archive_js + expression_js + js[note:]
+    js = js[:emotion] + conversation_js + archive_js + js[note:]
     js = replace(js, 'children:[C&&renderMeet(),renderChatForm(true)]',
                  'children:[C&&renderMeet(),renderChatForm(true),conversationActive&&!meetOpen&&'
                  '(0,r.jsx)("button",{type:"button",className:"conversation-finish",'

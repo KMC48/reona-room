@@ -44,6 +44,40 @@ const [roomScene, setRoomScene]''')
     js = replace(js, 'if(et&&!V&&!eh&&', 'if(previousFullBody!==ee.fullBody){V=true;previousFullBody=ee.fullBody;}if(et&&!V&&!eh&&')
     js = replace(js, 'Math.min(J/1100,(Z-40)/1120)', 'Math.min(J/1100,ee.fullBody?(Z-12)/portraitHeight:(Z-40)/1120)')
     js = replace(js, 'x:J/2-512*G,y:24}', 'x:J/2-512*G,y:ee.fullBody?6:24}')
+    return stage_expression_menu(js, html, replace)
+
+
+def stage_expression_menu(js, html, replace):
+    # Keep one menu with the portrait, so that fullscreen and inline views use the same controls.
+    start = js.index('N&&railVisible&&!visualOnly&&')
+    end = js.index('N&&!visualOnly&&(0,r.jsxs)("div",{className:"focus-interactions"', start)
+    menu = js[start:end].removeprefix('N&&')
+    js = js[:start] + js[end:]
+    menu = replace(menu, 'ref:railNode,children:[', '''ref:railNode,onKeyDown:event=>{
+      if(event.key==="Escape" && railOpen){
+        event.stopPropagation();setRailOpen(false);railNode.current?.firstElementChild?.focus();
+      }
+    },children:[''')
+    menu = replace(menu, 'selectExpression(t.id);setRailOpen(false)',
+                   'selectExpression(t.id);closeExpressionMenu()')
+    menu = replace(menu, 'children:I.map(t=>', 'children:[...I.map(t=>')
+    menu = replace(menu, '},t.id))})', '''},t.id)),
+      (0,r.jsx)("button",{type:"button",className:"expression-autoplay","aria-pressed":R,
+      onClick:()=>{A(value=>!value);closeExpressionMenu()},children:R?"再生を止める":"おまかせ再生"})]})''')
+    stage_bottom = '(0,r.jsxs)("div",{className:"stage-bottom"'
+    js = replace(js, stage_bottom, menu + stage_bottom)
+    js = replace(js, 'const railNode = (0,n.useRef)(null);', '''const railNode = (0,n.useRef)(null);
+    function closeExpressionMenu() {
+      setRailOpen(false);
+      railNode.current?.firstElementChild?.focus({preventScroll:true});
+    }''')
+    js = replace(js, '拡大時の表情ボタンを表示', '表情ボタンを表示')
+    js = replace(js, ',(0,r.jsx)("span",{className:"emotion-tag",children:et.label})', '')
+    html = html.replace('<span class="emotion-tag">いつもの</span>', '')
+    trigger = ('<div class="focus-expressions"><button type="button" class="focus-expression-toggle" '
+               'aria-expanded="false" aria-controls="focus-expression-list">表情 · いつもの</button></div>')
+    if trigger not in html:
+        html = replace(html, '<div class="stage-bottom">', trigger + '<div class="stage-bottom">')
     return js, html
 
 

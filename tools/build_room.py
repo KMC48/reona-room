@@ -25,7 +25,6 @@ BASE_STYLE = "c5594f4971dbb2e1.css"
 PREFIX = "/reona-room/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 VIDEO_LABEL, CHEKI_LABEL = (label for _, label in COLLECTIONS)
-EXPRESSION_HEADING = "表情を選択"
 
 
 def sub_once(text, before, after):
@@ -150,13 +149,8 @@ def attribution(js, html):
     js = sub_once(js, '(0,r.jsxs)("p",{className:"connection-note",children:["セリフは全て創作です。",(0,r.jsx)("br",{}),"参考音声をもとにした合成音声です。"]})',
                   '(0,r.jsx)("ul",{className:"connection-note",children:' + json.dumps(notes, **COMPACT)
                   + '.map(note=>(0,r.jsx)("li",{children:note},note))})')
-    js = sub_once(js, 'ひと息つく、そのとなり。', EXPRESSION_HEADING)
-    # Replace these elements by ID/class so a rebuild also updates previously generated HTML.
     note_list = '<ul class="connection-note">' + ''.join(f'<li>{escape(note)}</li>' for note in notes) + '</ul>'
     html, count = re.subn(r'<(p|ul) class="connection-note">.*?</\1>', lambda _: note_list, html, flags=re.S)
-    assert count == 1
-    html, count = re.subn(r'(<h[12] id="emotion-heading">).*?(</h[12]>)',
-                          lambda m: m[1] + escape(EXPRESSION_HEADING) + m[2], html)
     assert count == 1
     return js, html
 

@@ -58,9 +58,9 @@ def personal_conversation(browser, url):
               const names = [...panel.children].map(el => el.classList);
               const position = name => names.findIndex(classes => classes.contains(name));
               return position('conversation-section') === 0 &&
-                position('memory-section') > 0 && position('emotion-section') > position('memory-section');
+                position('memory-section') > 0 && position('emotion-section') === -1;
             }""")
-            expect(page.locator(".emotion-section summary")).to_contain_text("表情を選択")
+            expect(page.locator(".stage .focus-expression-toggle")).to_have_attribute("aria-expanded", "false")
             opener.click()
             expect(field).to_be_focused()
             for label in ["思い出をひとつ話したい", "会えなくてさみしい", "今日はちょっと聞いて"]:
