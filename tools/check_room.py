@@ -752,7 +752,7 @@ def room_controls(page):
     settings = page.get_by_role("button", name="背景選択", exact=True)
     settings.click()
     expect(page.locator(".room-scene-label")).to_have_text([
-        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船", "強化計画",
+        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船", "強化計画", "TDCホール",
         "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
     ])
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
@@ -783,7 +783,7 @@ def room_controls(page):
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan(?:-wide)?\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
     for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live"), ("屋形船", "yakatabune"),
-                         ("強化計画", "kyoka")]:
+                         ("TDCホール", "tdc-hall"), ("強化計画", "kyoka")]:
         page.get_by_role("radio", name=label, exact=True).check()
         image = re.compile(re.escape(f"/backgrounds/{scene}") + r"(?:-portrait)?\.webp")
         expect(stage).to_have_css("background-image", image)
@@ -1016,6 +1016,21 @@ def mobile_conversation(browser, url):
           return r.left >= s.left && r.right <= s.right && r.top >= s.top && r.bottom <= s.bottom &&
             (r.right <= b.left || r.bottom <= b.top);
         }"""), "The chat obscures the event monitor"
+        settings.tap()
+        page.get_by_role("radio", name="TDCホール", exact=True).check()
+        settings.tap()
+        assert page.locator(".stage").evaluate("""s => {
+          const width = parseFloat(s.style.getPropertyValue("--tdc-width"));
+          const y = parseFloat(s.style.getPropertyValue("--tdc-y"));
+          const reply = s.querySelector(".dialogue-bubble").getBoundingClientRect();
+          const rect = s.getBoundingClientRect();
+          return s.clientWidth > width * .60 && y + width * .75 * .59 >= 0 &&
+            (rect.right - width * .46 <= reply.left || rect.top + y + width * .75 * .73 <= reply.top);
+        }"""), "The performers must remain in frame and clear of the reply"
+        settings.tap()
+        page.get_by_role("radio", name="標準", exact=True).check()
+        settings.tap()
+        assert not page.locator(".stage").evaluate("s => s.style.getPropertyValue('--tdc-offset')")
         field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
         def fits():
             # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.
