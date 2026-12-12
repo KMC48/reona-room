@@ -2,7 +2,7 @@
 2:I[7121,[],""]
 3:I[4581,[],""]
 4:I[1304,[],"ClientPageRoot"]
-5:I[3340,["718","static/chunks/718-e5d35e0835dc5673.js","974","static/chunks/app/page-a4821a8c70505106.js"],"default"]
+5:I[3340,["718","static/chunks/718-e5d35e0835dc5673.js","974","static/chunks/app/page-04a4f1e7e1aedbc7.js"],"default"]
 8:I[484,[],"OutletBoundary"]
 9:"$Sreact.suspense"
 b:I[484,[],"ViewportBoundary"]

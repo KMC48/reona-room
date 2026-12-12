@@ -17,7 +17,7 @@ CHEKI_LABEL = "チェキメッセージ"
 
 
 def choose(page, key):
-    page.get_by_role("combobox", name="衣装選択", exact=True).select_option(key)
+    page.get_by_role("combobox", name="衣装", exact=True).select_option(key)
 
 
 def open_expressions(page):
@@ -28,7 +28,7 @@ def open_expressions(page):
 
 
 def hairstyles(page):
-    picker = page.get_by_role("combobox", name="髪型選択", exact=True)
+    picker = page.get_by_role("combobox", name="髪型", exact=True)
     avatar = page.locator(".character-canvas")
     expect(picker).to_have_value("long")
     expect(picker.locator("option")).to_have_text(["ロング", "ショート"])
@@ -1023,9 +1023,9 @@ def main():
             initial = browser.new_context(java_script_enabled=False)
             page = initial.new_page()
             page.goto(url)
-            expect(page.get_by_text("衣装選択", exact=True)).to_be_visible()
-            expect(page.get_by_text("髪型選択", exact=True)).to_be_visible()
-            assert page.get_by_role("combobox", name="衣装選択").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            expect(page.get_by_text("衣装", exact=True)).to_be_visible()
+            expect(page.get_by_text("髪型", exact=True)).to_be_visible()
+            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
             room_labels(page)

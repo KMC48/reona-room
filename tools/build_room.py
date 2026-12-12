@@ -61,7 +61,7 @@ def wardrobe(script, html):
             patch = f"wardrobe/short/{filename}"
             catalogue[key]["shortHair"][pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
     labels = {key: item["label"] for key, item in outfits.items()}
-    picker = picker_html("outfit", "衣装選択", labels, "uniform")
+    picker = picker_html("outfit", "衣装", labels, "uniform")
     html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>|<label class="appearance-picker outfit-picker">.*?</label>',
                           lambda _: picker, html, count=1)
     assert count == 1
@@ -94,7 +94,7 @@ def wardrobe(script, html):
       hand.data[i+3]=Math.round(original[i+3]*inside);''')
     start = script.index('(0,r.jsxs)("fieldset",{className:"outfit-switch"')
     end = script.index('C&&(0,r.jsxs)("div",{className:"room-display-menu"', start)
-    script = script[:start] + ('(0,r.jsx)(AppearancePicker,{kind:"outfit",caption:"衣装選択",'
+    script = script[:start] + ('(0,r.jsx)(AppearancePicker,{kind:"outfit",caption:"衣装",'
                               'value:C??"uniform",onSelect:P,choices:outfitLabels}),') + script[end:]
     component = (DATA / "appearance-picker.js").read_text("utf8")
     script = sub_once(script, 'function bodyForEmotion(', component + '\nconst outfitLabels=' +
@@ -104,12 +104,12 @@ def wardrobe(script, html):
 
 def hairstyle_switch(script, html):
     styles = {"long": "ロング", "short": "ショート"}
-    control = picker_html("hair", "髪型選択", styles, "long")
+    control = picker_html("hair", "髪型", styles, "long")
     html = re.sub(r'<select class="hair-switch"[^>]*>.*?</select>|<label class="appearance-picker hair-picker">.*?</label>',
                   '', html, count=1)
     html = sub_once(html, '<div class="stage-caption"', control + '<div class="stage-caption"')
     anchor = '(0,r.jsxs)("div",{className:"stage-caption"'
-    script = sub_once(script, anchor, '(0,r.jsx)(AppearancePicker,{kind:"hair",caption:"髪型選択",'
+    script = sub_once(script, anchor, '(0,r.jsx)(AppearancePicker,{kind:"hair",caption:"髪型",'
                       'value:hairStyle,onSelect:setHairStyle,choices:' + json.dumps(styles, **COMPACT) + '}),' + anchor)
     script = sub_once(script, '[C,P]=(0,n.useState)(null),',
                       '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
