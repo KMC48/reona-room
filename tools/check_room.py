@@ -17,11 +17,7 @@ CHEKI_LABEL = "チェキメッセージ"
 
 
 def choose(page, key):
-    select = page.get_by_role("combobox", name="れおなの衣装")
-    if select.is_visible():
-        select.select_option(key)
-    else:
-        page.locator(f'.outfit-switch input[value="{key}"]').check()
+    page.get_by_role("combobox", name="衣装選択", exact=True).select_option(key)
 
 
 def open_expressions(page):
@@ -32,7 +28,7 @@ def open_expressions(page):
 
 
 def hairstyles(page):
-    picker = page.get_by_role("combobox", name="れおなの髪型")
+    picker = page.get_by_role("combobox", name="髪型選択", exact=True)
     avatar = page.locator(".character-canvas")
     expect(picker).to_have_value("long")
     expect(picker.locator("option")).to_have_text(["ロング", "ショート"])
@@ -698,7 +694,7 @@ def room_controls(page):
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     expect(page.get_by_role("button", name="音声をオフにする")).to_have_count(1)
     assert page.locator(".stage-top").evaluate("""bar => {
-      const visible = [...bar.querySelectorAll(':scope > fieldset, :scope > button, .room-display-trigger')]
+      const visible = [...bar.querySelectorAll(':scope > .outfit-picker, :scope > button, .room-display-trigger')]
         .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect()).sort((a,b) => a.left-b.left);
       return visible.every((r,i) => r.left >= 0 && r.right <= innerWidth+1 && (!i || visible[i-1].right <= r.left+1));
     }"""), "The expanded wardrobe and controls overlap"
@@ -720,7 +716,7 @@ def room_controls(page):
     expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
-    wardrobe = page.locator(".stage-top .outfit-switch")
+    wardrobe = page.locator(".stage-top .outfit-picker")
     default_toolbar = (wardrobe.bounding_box(), settings.bounding_box())
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
@@ -1027,7 +1023,9 @@ def main():
             initial = browser.new_context(java_script_enabled=False)
             page = initial.new_page()
             page.goto(url)
-            assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            expect(page.get_by_text("衣装選択", exact=True)).to_be_visible()
+            expect(page.get_by_text("髪型選択", exact=True)).to_be_visible()
+            assert page.get_by_role("combobox", name="衣装選択").locator("option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
             room_labels(page)

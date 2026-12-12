@@ -37,16 +37,19 @@ def fingerprint(data):
     return sha256(data).hexdigest()[:16]
 
 
+def picker_html(kind, caption, choices, selected):
+    options = ''.join(
+        f'<option value="{key}"' + (' selected=""' if key == selected else '') + f'>{escape(label)}</option>'
+        for key, label in choices.items()
+    )
+    return (f'<label class="appearance-picker {kind}-picker"><span id="{kind}-caption">{caption}</span>'
+            f'<select aria-labelledby="{kind}-caption">{options}</select></label>')
+
+
 def wardrobe(script, html):
     outfits = json.loads((DATA / "outfits.json").read_bytes())
-    labels, options, catalogue, rigs = [], [], {}, {}
+    catalogue, rigs = {}, {}
     for key, item in outfits.items():
-        label = escape(item["label"])
-        default = key == "uniform"
-        selected = ' selected=""' if default else ''
-        checked = ' checked=""' if default else ''
-        options.append(f'<option value="{key}"{selected}>{label}</option>')
-        labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
         catalogue[key] = {"label": item["label"]}
         catalogue[key]["shortHair"] = {}
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
@@ -57,9 +60,10 @@ def wardrobe(script, html):
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
             patch = f"wardrobe/short/{filename}"
             catalogue[key]["shortHair"][pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
-    selector = '<select aria-label="れおなの衣装">' + ''.join(options) + '</select>'
-    fieldset = '<fieldset class="outfit-switch"><legend class="sr-only">れおなの衣装</legend>' + selector + ''.join(labels) + '</fieldset>'
-    html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>', lambda _: fieldset, html, count=1)
+    labels = {key: item["label"] for key, item in outfits.items()}
+    picker = picker_html("outfit", "衣装選択", labels, "uniform")
+    html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>|<label class="appearance-picker outfit-picker">.*?</label>',
+                          lambda _: picker, html, count=1)
     assert count == 1
     start = script.index("let V={uniform:")
     end = script.index(',Y="reona-room.outfit"', start)
@@ -88,22 +92,25 @@ def wardrobe(script, html):
         continue;
       }
       hand.data[i+3]=Math.round(original[i+3]*inside);''')
-    select_js = '(0,r.jsx)("select",{"aria-label":"れおなの衣装",value:C??"uniform",onChange:event=>P(event.target.value),children:Object.keys(V).map(key=>(0,r.jsx)("option",{value:key,children:V[key].label},key))}),'
-    script = sub_once(script, 'Object.keys(V).map(e=>(0,r.jsxs)("label"', select_js + 'Object.keys(V).map(e=>(0,r.jsxs)("label"')
+    start = script.index('(0,r.jsxs)("fieldset",{className:"outfit-switch"')
+    end = script.index('C&&(0,r.jsxs)("div",{className:"room-display-menu"', start)
+    script = script[:start] + ('(0,r.jsx)(AppearancePicker,{kind:"outfit",caption:"衣装選択",'
+                              'value:C??"uniform",onSelect:P,choices:outfitLabels}),') + script[end:]
+    component = (DATA / "appearance-picker.js").read_text("utf8")
+    script = sub_once(script, 'function bodyForEmotion(', component + '\nconst outfitLabels=' +
+                      json.dumps(labels, **COMPACT) + ';\nfunction bodyForEmotion(')
     return script, html
 
 
 def hairstyle_switch(script, html):
     styles = {"long": "ロング", "short": "ショート"}
-    options = ''.join(f'<option value="{key}"' + (' selected=""' if key == "long" else '') +
-                      f'>{label}</option>' for key, label in styles.items())
-    control = f'<select class="hair-switch" aria-label="れおなの髪型">{options}</select>'
-    html = html.replace(control, '')
+    control = picker_html("hair", "髪型選択", styles, "long")
+    html = re.sub(r'<select class="hair-switch"[^>]*>.*?</select>|<label class="appearance-picker hair-picker">.*?</label>',
+                  '', html, count=1)
     html = sub_once(html, '<div class="stage-caption"', control + '<div class="stage-caption"')
     anchor = '(0,r.jsxs)("div",{className:"stage-caption"'
-    script = sub_once(script, anchor, '''(0,r.jsxs)("select",{className:"hair-switch","aria-label":"れおなの髪型",
-      value:hairStyle,onChange:event=>setHairStyle(event.target.value),
-      children:[(0,r.jsx)("option",{value:"long",children:"ロング"}),(0,r.jsx)("option",{value:"short",children:"ショート"})]}),''' + anchor)
+    script = sub_once(script, anchor, '(0,r.jsx)(AppearancePicker,{kind:"hair",caption:"髪型選択",'
+                      'value:hairStyle,onSelect:setHairStyle,choices:' + json.dumps(styles, **COMPACT) + '}),' + anchor)
     script = sub_once(script, '[C,P]=(0,n.useState)(null),',
                       '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
     script = sub_once(script, 'const saved=localStorage.getItem(Y);',
