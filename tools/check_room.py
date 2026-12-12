@@ -752,7 +752,7 @@ def room_controls(page):
     settings = page.get_by_role("button", name="背景選択", exact=True)
     settings.click()
     expect(page.locator(".room-scene-label")).to_have_text([
-        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船",
+        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船", "強化計画",
         "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
     ])
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
@@ -782,14 +782,19 @@ def room_controls(page):
     assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan(?:-wide)?\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
-    for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live"), ("屋形船", "yakatabune")]:
+    for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live"), ("屋形船", "yakatabune"),
+                         ("強化計画", "kyoka")]:
         page.get_by_role("radio", name=label, exact=True).check()
-        image = re.compile(re.escape(f"/backgrounds/{scene}.webp"))
+        image = re.compile(re.escape(f"/backgrounds/{scene}") + r"(?:-portrait)?\.webp")
         expect(stage).to_have_css("background-image", image)
         expect(page.locator(f'.room-scene-swatch[data-sample="{scene}"]')).to_have_css("background-image", image)
         assert portrait.bounding_box() == default_frame
         assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
+    monitor = stage.locator(":scope > .kyoka-monitor")
+    expect(monitor).to_be_visible()
+    assert monitor.evaluate("""m => getComputedStyle(m, "::before").backgroundImage.includes("/backgrounds/kyoka-monitor.webp")""")
     tower.check()
+    expect(monitor).to_have_count(0)
     expect(page.get_by_role("radio", name="暖色照明", exact=True)).to_be_checked()
     page.get_by_role("radio", name="標準", exact=True).check()
     toggle = page.locator(".focus-expression-toggle")
@@ -1000,7 +1005,17 @@ def mobile_conversation(browser, url):
         page.get_by_role("radio", name="ライブハウスの舞台裏", exact=True).check()
         page.get_by_role("radio", name="屋形船", exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", "yakatabune")
+        page.get_by_role("radio", name="強化計画", exact=True).check()
         settings.tap()
+        monitor = page.locator(".stage > .kyoka-monitor")
+        expect(monitor).to_be_visible()
+        assert monitor.evaluate("""m => {
+          const r = m.getBoundingClientRect(), stage = m.closest(".stage");
+          const b = stage.querySelector(".dialogue-bubble").getBoundingClientRect();
+          const s = stage.getBoundingClientRect();
+          return r.left >= s.left && r.right <= s.right && r.top >= s.top && r.bottom <= s.bottom &&
+            (r.right <= b.left || r.bottom <= b.top);
+        }"""), "The chat obscures the event monitor"
         field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
         def fits():
             # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.

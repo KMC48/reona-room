@@ -1,3 +1,74 @@
+.stage[data-room-scene="kyoka"],
+.room-scene-swatch[data-sample="kyoka"] {
+  --room-scene-image: url("../../../backgrounds/kyoka.webp");
+}
+
+.stage[data-room-scene="kyoka"][data-kyoka-portrait] {
+  --room-scene-image: url("../../../backgrounds/kyoka-portrait.webp");
+}
+
+.stage[data-room-scene="kyoka"] {
+  background-size: var(--kyoka-width, cover);
+  background-position: center var(--kyoka-y, center);
+}
+
+.stage[data-room-scene="kyoka"][data-kyoka-floor] {
+  background-color: #170f1c;
+  background-image: linear-gradient(transparent 75%, #170f1c), var(--room-scene-image);
+  background-size: var(--kyoka-width) calc(var(--kyoka-width) * 4 / 3);
+}
+
+.kyoka-monitor {
+  display: block;
+  position: absolute;
+  width: 640px;
+  height: 480px;
+  overflow: hidden;
+  transform-origin: top left;
+  pointer-events: none;
+  background: #151421;
+  border-radius: 2px;
+  box-shadow: 0 0 0 9px #101017, 0 -6px 0 11px #2d2a34, 0 13px 25px 9px #07051db3,
+              0 0 95px 22px #aaa1f736;
+}
+
+/* Project the photographed slide, preserving the actual faces, logo and lettering.
+   Map the four inner corners (120,154), (631,53), (638,518), (85,554)
+   of the 750 x 601 monitor photo to the corners of a 640 x 480 display. */
+.kyoka-monitor::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 750px;
+  height: 601px;
+  background: url("../../../backgrounds/kyoka-monitor.webp") center / 100% 100%;
+  transform-origin: top left;
+  transform: matrix3d(1.623805606, .283789791, 0, .000413033,
+                      .14208299, 1.435807754, 0, .0002539813,
+                      0, 0, 1, 0, -216.737453, -255.169169, 0, 1);
+  filter: contrast(1.44) saturate(1.23) sepia(.25) brightness(.97);
+}
+
+/* The lights reflected in the left half and across the logo on the original LCD. */
+.kyoka-monitor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: overlay;
+  background: radial-gradient(ellipse 27% 48% at 24% 54%, #240c00ad, transparent),
+              radial-gradient(ellipse 65% 51% at 58% 68%, #3a160083, transparent);
+}
+
+.room-scene-swatch[data-sample="kyoka"] .kyoka-monitor {
+  left: calc(50% - 18px);
+  top: 3px;
+  transform: scale(.05625);
+}
+
+.room.room-visual-only .stage[data-room-scene="kyoka"] > .kyoka-monitor {
+  display: block !important;
+}
+
 .stage[data-room-scene="yakatabune"],
 .room-scene-swatch[data-sample="yakatabune"] {
   --room-scene-image: url("../../../backgrounds/yakatabune.webp");
@@ -144,7 +215,7 @@
   max-height: min(calc(100dvh - 82px), calc(var(--entry-stage-height, var(--chat-stage-space)) - 70px));
 }
 
-/* The ten choices occupy four rows. The stage can be shorter than the viewport. */
+/* Four rows of backgrounds can be taller than the visible part of the stage. */
 @supports (height: 1cqh) {
   .stage:has(.room-display-popup) { container-type: size; }
   .room .stage-top .room-display-popup {
