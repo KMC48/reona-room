@@ -48,12 +48,15 @@ def wardrobe(script, html):
         options.append(f'<option value="{key}"{selected}>{label}</option>')
         labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
         catalogue[key] = {"label": item["label"]}
+        catalogue[key]["shortHair"] = {}
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
         paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
                      "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
         for pose, filename in paintings.items():
             file = f"wardrobe/{filename}"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
+            patch = f"wardrobe/short/{filename}"
+            catalogue[key]["shortHair"][pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
     selector = '<select aria-label="れおなの衣装">' + ''.join(options) + '</select>'
     fieldset = '<fieldset class="outfit-switch"><legend class="sr-only">れおなの衣装</legend>' + selector + ''.join(labels) + '</fieldset>'
     html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>', lambda _: fieldset, html, count=1)
@@ -87,6 +90,36 @@ def wardrobe(script, html):
       hand.data[i+3]=Math.round(original[i+3]*inside);''')
     select_js = '(0,r.jsx)("select",{"aria-label":"れおなの衣装",value:C??"uniform",onChange:event=>P(event.target.value),children:Object.keys(V).map(key=>(0,r.jsx)("option",{value:key,children:V[key].label},key))}),'
     script = sub_once(script, 'Object.keys(V).map(e=>(0,r.jsxs)("label"', select_js + 'Object.keys(V).map(e=>(0,r.jsxs)("label"')
+    return script, html
+
+
+def hairstyle_switch(script, html):
+    styles = {"long": "ロング", "short": "ショート"}
+    options = ''.join(f'<option value="{key}"' + (' selected=""' if key == "long" else '') +
+                      f'>{label}</option>' for key, label in styles.items())
+    control = f'<select class="hair-switch" aria-label="れおなの髪型">{options}</select>'
+    html = html.replace(control, '')
+    html = sub_once(html, '<div class="stage-caption"', control + '<div class="stage-caption"')
+    anchor = '(0,r.jsxs)("div",{className:"stage-caption"'
+    script = sub_once(script, anchor, '''(0,r.jsxs)("select",{className:"hair-switch","aria-label":"れおなの髪型",
+      value:hairStyle,onChange:event=>setHairStyle(event.target.value),
+      children:[(0,r.jsx)("option",{value:"long",children:"ロング"}),(0,r.jsx)("option",{value:"short",children:"ショート"})]}),''' + anchor)
+    script = sub_once(script, '[C,P]=(0,n.useState)(null),',
+                      '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
+    script = sub_once(script, 'const saved=localStorage.getItem(Y);',
+                      'if(localStorage.getItem("reona-room.hair")==="short")setHairStyle("short");const saved=localStorage.getItem(Y);')
+    script = sub_once(script, 'e=>{setReadyOutfit(e);try{localStorage.setItem(Y,e)}',
+                      '(e,hair)=>{setReadyOutfit(e);try{localStorage.setItem(Y,e);localStorage.setItem("reona-room.hair",hair)}')
+    script = sub_once(script, 'K,{outfit:C,emotion:e', 'K,{outfit:C,hairStyle,emotion:e')
+    script = sub_once(script, 'function K({outfit:e,emotion:t', 'function K({outfit:e,hairStyle,emotion:t')
+    script = sub_once(script, 'W(e).then(a=>', 'W(e,hairStyle).then(a=>')
+    # The long locks sway over the chest. For the bob, move only the tips near the jaw.
+    script = sub_once(script, 'hair:1.9*Math.sin', 'shortHair:n.hairStyle==="short",hair:1.9*Math.sin')
+    script = sub_once(script, '*H(505,930,t)*(1-H(1010,1135,t))',
+                      '*(a.shortHair ? .5*H(330,475,t)*(1-H(490,555,t)) : H(505,930,t)*(1-H(1010,1135,t)))')
+    script = sub_once(script, 'u(e),s(e)', 'u({outfit:e,hairStyle}),s(e,hairStyle)')
+    script = sub_once(script, '[e,p,s]);let f=!m&&(!h||h!==e),v=h?`${V[h].label}のれおな',
+                      '[e,hairStyle,p,s]);let f=!m&&(!h||h.outfit!==e||h.hairStyle!==hairStyle),v=h?`${h.hairStyle==="short"?"ショート":"ロング"}ヘア、${V[h.outfit].label}のれおな')
     return script, html
 
 
@@ -259,6 +292,7 @@ def build():
     js = room_ux(js, sub_once)
     js, html = install_smile_controls(js, html, sub_once)
     js, html = install_room_display(js, html, sub_once)
+    js, html = hairstyle_switch(js, html)
     required = {line["text"] for line in video + cheki}
     required.update(memory_lines.values())
     required.update(text for topic in topics for text in topic["lines"])

@@ -1,5 +1,24 @@
 # れおなルーム 改修と検証記録
 
+## ショートヘア（2026年12月12日）
+
+衣装の下のメニューで「ロング」「ショート」を選ぶ。初期値はロングで、選んだ髪型をこのブラウザに保存する。ショートは参考写真「IMG_1591.JPG」の、肩の少し上で毛先が内側に入るボブに合わせた。4衣装の通常・手振り・照れ・ステージ笑顔に対応する。[ショートの差分素材](../wardrobe/short/)
+
+既存の立ち絵に顔や髪飾りの位置を合わせ、髪とその下に見える襟・袖・胸元の差分を重ねている。Chromeで4衣装・16ポーズの描画、衣装変更、髪型の保存と復元、拡大・全画面での切り替えを確認。髪型の回帰テストは `python tools/check_room.py hair`。
+
+<details>
+<summary>ImageGenで使用した生成指示</summary>
+
+通常ポーズは各衣装の立ち絵を1枚目、参考写真を2枚目に指定した。`{outfit}` は衣装名を表す。
+
+> Edit the FIRST image, a registered transparent upper-body anime game sprite. The SECOND photo is only a haircut guide. Give the illustrated character a straight dark chocolate-brown bob like the photo: light fringe, softly tapered ends curving inward at the base of the neck, just above the shoulders. Remove ALL long hair from both sides of the chest and behind shoulders and carefully reconstruct the matching revealed clothing, neckline and shoulder details. Keep the illustration's exact eye, mouth, expression, face geometry and location, costume, ornaments, shading and body scale. Keep the same crop, margins, lower cut edge and framing as the first image, character straight on and arms hanging as is. Transparent background. No caption, no new accessories. Outfit: {outfit}.
+
+残りのポーズは同じ衣装のショートの通常ポーズを2枚目に指定した。`{pose}` はポーズ名を表す。
+
+> Make a registered game sprite edit of the FIRST image. Its exact pose ({pose}), proportions, arms, gesture, hands, fingers, dress, accessories, face, colors, shading, transparent background and framing are locked. Change only the long hair into exactly the short dark bob in image 2, whose inward-curved ends sit just above the shoulders. Restore all fabric, lace or skin previously covered by the long locks. The SECOND image specifies the finished haircut and outfit details only. Keep the FIRST image's pose and every anchor point, including the position of the head and hands. No text or ground. No crop, no recentering. Transparent.
+
+</details>
+
 ## 合成音声の低域ノイズ調整（2026年12月8日）
 
 公開版 `d6136ad` の271本を起点に、ひなルームで使った DeepFilterNet 0.5.6 の遅延補償・最大減衰18 dBと、110 Hzの低域ロールオフを適用した。れおなの音源では処理済み音声に原音を22％以上混ぜ、息づかいや発話の強弱が変わりやすいセリフでは原音の割合を増やした。配信用MP3から口パク用の音量データを再計算した。現在の音声は処理済み。

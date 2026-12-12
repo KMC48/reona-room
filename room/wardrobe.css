@@ -16,6 +16,38 @@
   font-size: 13px;
 }
 .outfit-switch option { color: #593e45; background-color: #fffcf6; }
+.stage > .hair-switch {
+  position: absolute;
+  z-index: 19;
+  top: 65px;
+  left: 21px;
+  min-height: 34px;
+  padding: 0 7px;
+  border: 1px solid #d7c8b7;
+  border-radius: 20px;
+  background-color: #fffcf6ef;
+  color: #593e45;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hair-switch:focus-visible { outline: 2px solid #744653; outline-offset: 2px; }
+.room-focus .stage > .hair-switch {
+  top: calc(max(12px, env(safe-area-inset-top)) + 49px);
+  left: max(var(--room-edge), env(safe-area-inset-left));
+}
+.room[data-chat-viewport="short"] .stage > .hair-switch {
+  top: auto;
+  bottom: 8px;
+  left: 10px;
+}
+.stage:has(.room-display-popup) .hair-switch,
+.room-typing .hair-switch,
+.room-meeting .hair-switch,
+.room-visual-only .hair-switch,
+.room:is([data-chat-viewport="short"], [data-chat-viewport="compact"]):has(.chat-form input:focus) .hair-switch {
+  visibility: hidden;
+}
 .fabric-sailor { background: linear-gradient(130deg,#263451 47%,#f8f6ed 47% 62%,#a73246 62%); }
 .fabric-maid { background: linear-gradient(130deg,#b73c51 49%,#fff9f0 49% 78%,#e4999c 78%); }
 .dialogue-meta > span:first-child {

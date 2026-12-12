@@ -31,6 +31,46 @@ def open_expressions(page):
     return page.get_by_role("group", name="表情の選択")
 
 
+def hairstyles(page):
+    picker = page.get_by_role("combobox", name="れおなの髪型")
+    avatar = page.locator(".character-canvas")
+    expect(picker).to_have_value("long")
+    expect(picker.locator("option")).to_have_text(["ロング", "ショート"])
+    picker.select_option("short")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ショート"), timeout=35000)
+    page.add_init_script("""(() => {
+        const poses = new WeakMap(), draw = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+            const result = draw.call(this, source, ...args);
+            if (this.canvas.width === 1024 && this.canvas.height === 3302) {
+                if (source instanceof HTMLImageElement && source.src.includes('/wardrobe/short/')) {
+                    poses.set(this.canvas, new URL(source.src).pathname.split('/').pop());
+                } else if (poses.has(source) && args.length === 2 && args[0] === 0 && args[1] === 0) {
+                    window.paintedShortPose = poses.get(source);
+                }
+            }
+            return result;
+        };
+    })()""")
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("short")
+    for key, item in json.loads((ROOT / "room/outfits.json").read_bytes()).items():
+        choose(page, key)
+        expect(avatar).to_have_attribute("aria-label", re.compile("ショートヘア、" + item["label"]), timeout=35000)
+        for expression, suffix in [("照れる", "-shy"), ("手を振る", "-wave"),
+                                   ("ステージ笑顔", "-stage-smile"), ("笑う②", "")]:
+            choose_expression(page, expression)
+            page.wait_for_function("name => window.paintedShortPose === name",
+                                   arg=f"{key}{suffix}.webp", timeout=35000)
+            expect(avatar).to_have_attribute("aria-label", re.compile("ショートヘア、.*・" + expression))
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    expect(picker).to_be_visible()
+    picker.select_option("long")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ロングヘア、メイド服のれおな・笑う②"), timeout=35000)
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("long")
+
+
 def choose_expression(page, label):
     open_expressions(page).get_by_role("button", name=label, exact=True).click()
     expect(page.locator(".focus-expression-toggle")).to_have_attribute("aria-expanded", "false")
@@ -968,7 +1008,7 @@ def mobile_conversation(browser, url):
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
+    checks = {"wardrobe": wardrobes, "hair": hairstyles, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "portrait-tap": portrait_tap, "smiles": smile_variants, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls, "picker": shared_expression_menu,
               "touch": touch_typing, "meet": meet_face, "text": readable_text, "framing": full_body_view}
