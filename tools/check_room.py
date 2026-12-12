@@ -605,6 +605,9 @@ def voice(page):
     card = next(line for line in cheki if line["source"] == "C10")
     expect(send(page, "C10").locator("p")).to_have_text(card["text"])
     assert page.evaluate("window.spokenText") == "ワンチャン今日もパスではいれそう"
+    card = next(line for line in cheki if line["source"] == "C18")
+    expect(send(page, "C18").locator("p")).to_have_text(card["text"])
+    assert page.evaluate("window.spokenText") == "いつも謎の立ち位置だよね。話しやすいけどさ！"
     expect(meter).to_have_count(0)
     page.evaluate("testUtterance.onstart()")
     expect(meter).to_be_visible()
