@@ -752,7 +752,7 @@ def room_controls(page):
     settings = page.get_by_role("button", name="背景選択", exact=True)
     settings.click()
     expect(page.locator(".room-scene-label")).to_have_text([
-        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ",
+        "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船",
         "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
     ])
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
@@ -782,7 +782,7 @@ def room_controls(page):
     assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     expect(stage).to_have_css("background-image", re.compile(r"/backgrounds/budokan(?:-wide)?\.webp"))
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
-    for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live")]:
+    for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live"), ("屋形船", "yakatabune")]:
         page.get_by_role("radio", name=label, exact=True).check()
         image = re.compile(re.escape(f"/backgrounds/{scene}.webp"))
         expect(stage).to_have_css("background-image", image)
@@ -992,6 +992,15 @@ def mobile_conversation(browser, url):
         page = context.new_page()
         page.goto(url)
         page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
+        settings = page.get_by_role("button", name="背景選択", exact=True)
+        settings.tap()
+        assert page.locator(".room-display-popup").evaluate("""popup =>
+          popup.getBoundingClientRect().bottom <= popup.closest(".stage").getBoundingClientRect().bottom
+        """), "The stage clips the background menu"
+        page.get_by_role("radio", name="ライブハウスの舞台裏", exact=True).check()
+        page.get_by_role("radio", name="屋形船", exact=True).check()
+        expect(page.locator(".stage")).to_have_attribute("data-room-scene", "yakatabune")
+        settings.tap()
         field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
         def fits():
             # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.

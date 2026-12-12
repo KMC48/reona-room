@@ -1,3 +1,17 @@
+.stage[data-room-scene="yakatabune"],
+.room-scene-swatch[data-sample="yakatabune"] {
+  --room-scene-image: url("../../../backgrounds/yakatabune.webp");
+}
+
+.stage[data-room-scene="yakatabune"] {
+  background-size: var(--yakatabune-width, cover);
+  background-position: left 40%;
+}
+
+.room-scene-swatch[data-sample="yakatabune"] {
+  background-position: center 42%;
+}
+
 .stage[data-room-scene="tower-records"],
 .room-scene-swatch[data-sample="tower-records"] {
   --room-scene-image: url("../../../backgrounds/tower-blue.webp?v=sign");
@@ -128,4 +142,12 @@
 /* Keep the background list scrollable inside the stage on short mobile screens. */
 .room[data-chat-viewport="short"] .stage-top .room-display-popup {
   max-height: min(calc(100dvh - 82px), calc(var(--entry-stage-height, var(--chat-stage-space)) - 70px));
+}
+
+/* The ten choices occupy four rows. The stage can be shorter than the viewport. */
+@supports (height: 1cqh) {
+  .stage:has(.room-display-popup) { container-type: size; }
+  .room .stage-top .room-display-popup {
+    max-height: min(calc(100dvh - 82px), calc(100cqh - 74px));
+  }
 }

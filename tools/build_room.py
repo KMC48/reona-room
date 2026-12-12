@@ -148,15 +148,18 @@ def hairstyle_switch(script, html):
 def venue_backgrounds(js):
     framing = (DATA / "budokan-framing.js").read_text("utf8")
     framing += "\n" + (DATA / "christmas-framing.js").read_text("utf8")
+    framing += "\n" + (DATA / "yakatabune-framing.js").read_text("utf8")
     js = sub_once(js, 'const roomBackgroundOptions =', framing + '\nconst roomBackgroundOptions =')
     js = sub_once(js, '["default", "標準"],',
                   '["default", "標準"], ["tower-records", "タワレコ"], ["tif", "TIF"], '
-                  '["budokan", "武道館"], ["christmas-live", "クリスマスライブ"],')
+                  '["budokan", "武道館"], ["christmas-live", "クリスマスライブ"], '
+                  '["yakatabune", "屋形船"],')
     js = sub_once(js, 'children:"背景設定"', 'children:"背景選択"')
     js = sub_once(js, 'function chooseRoomScene(id)', '''const [towerLight, setTowerLight] = (0,n.useState)("blue");
 (0,n.useLayoutEffect)(() => {
   if (roomScene === "budokan") return frameBudokan(roomNode.current.querySelector(".stage"));
   if (roomScene === "christmas-live") return frameChristmasLive(roomNode.current.querySelector(".stage"));
+  if (roomScene === "yakatabune") return frameYakatabune(roomNode.current.querySelector(".stage"));
 }, [roomScene, N, visualOnly, C]);
 
 function chooseRoomScene(id)''')

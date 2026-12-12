@@ -25,6 +25,9 @@
 .stage[data-room-scene="tif"] .character-canvas {
   filter: brightness(1.017) drop-shadow(1px 1px 4px #deedff45);
 }
+.stage[data-room-scene="yakatabune"] .character-canvas {
+  filter: brightness(.95) saturate(.94) drop-shadow(1px 0 4px #ffdfa32e);
+}
 .stage[data-room-scene="budokan"] .character-canvas {
   filter: brightness(.99) drop-shadow(-2px 0 5px #ffebd540);
 }
