@@ -57,7 +57,7 @@ def room_ux(js, sub_once):
          "},[memoryOpen]);\n"
          "(0,n.useEffect)(()=>{N||setMemoryOpen(false);},[N]);\n"
          "function renderFocusMemories(){\n"
-         "  const choose=(text,label)=>{setMemoryOpen(false);W(text,undefined,label);};\n"
+         "  const choose=(text,label,id)=>{setMemoryOpen(false);W(text,undefined,label,id);};\n"
          "  return (0,r.jsxs)(\"div\",{className:\"focus-memories\",ref:memoryNode,"
          "onKeyDown:event=>{if(event.key===\"Escape\"&&memoryOpen){event.stopPropagation();setMemoryOpen(false);"
          "memoryNode.current?.querySelector(\".focus-memory-toggle\")?.focus();}},children:["
@@ -71,11 +71,8 @@ def room_ux(js, sub_once):
          "[[\"video\",\"動画メッセージ\"],[\"cheki\",\"チェキメッセージ\"]].map(([icon,label])=>"
          "(0,r.jsxs)(\"button\",{type:\"button\",onClick:()=>choose(label,false),children:["
          "(0,r.jsx)(\"i\",{className:\"memory-icon \"+icon,\"aria-hidden\":true}),label]},icon)),"
-         "(0,r.jsxs)(\"label\",{className:\"cheki-picker\",children:[(0,r.jsx)(\"span\",{children:\"チェキを日付で選ぶ\"}),"
-         "(0,r.jsxs)(\"select\",{\"aria-label\":\"チェキを日付で選ぶ\",value:\"\",onChange:event=>{"
-         "const choice=event.currentTarget.selectedOptions[0];choice.value&&choose(\"チェキ \"+choice.value,\"チェキ · \"+choice.label);},"
-         "children:[(0,r.jsx)(\"option\",{value:\"\",children:\"選んでください\"}),"
-         "...chekiByDate.map(card=>(0,r.jsx)(\"option\",{value:card.source,children:card.dateLabel+\"　\"+card.scene},card.source))]})]})]})]});\n"
+         "(0,r.jsx)(MemoryPicker,{kind:\"video\",choose}),"
+         "(0,r.jsx)(MemoryPicker,{kind:\"cheki\",choose})]})]});\n"
          "}\n"
          "const renderChatForm="),
         ('children:[C&&renderMeet(),renderChatForm(true),',

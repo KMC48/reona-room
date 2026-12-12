@@ -1,12 +1,15 @@
 """Check the visitor's own memory through the public conversation controls."""
+import json
 import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from preview_room import preview
+from preview_room import preview, ROOT
 
 
 def personal_conversation(browser, url):
+    voice = json.loads((ROOT / "voice/index.json").read_bytes())
+    cues = json.loads((ROOT / "room/memory-lines.json").read_bytes())
     for width, height, is_phone in [(390, 844, True), (1280, 850, False)]:
         with browser.new_context(viewport={"width": width, "height": height}, is_mobile=is_phone,
                                  has_touch=is_phone, locale="ja-JP", reduced_motion="reduce") as context:
@@ -37,6 +40,7 @@ def personal_conversation(browser, url):
             def expect_personal(detail):
                 expect(replies.last.locator("p")).to_contain_text(detail)
                 expect(bubble.locator("p")).to_contain_text(detail)
+                expect(bubble.locator(".memory-excerpt")).to_contain_text(detail)
                 expect(bubble.locator(".quote-source")).to_have_count(0)
                 expect(replies.last.locator("small")).not_to_contain_text(
                     re.compile("チェキメッセージ|動画メッセージ"))
@@ -90,28 +94,52 @@ def personal_conversation(browser, url):
 
             # A visitor can tell a story directly, and it remains separate from archival quotes.
             field.click()
-            if not is_phone:
-                page.evaluate("""() => {
-                  window.testVoices = [{name:'Cloud Japanese', lang:'ja-JP', localService:false}];
-                  window.testSpeech = [];
-                  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-                  speechSynthesis.getVoices = () => testVoices;
-                  speechSynthesis.speak = item => testSpeech.push([item.text,item.voice?.name]);
-                }""")
-                page.locator(".stage-voice").click()
+            page.evaluate("""() => {
+              window.testVoices = [{name:'Cloud Japanese', lang:'ja-JP', localService:false}];
+              window.testSpeech = [];
+              window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+              speechSynthesis.getVoices = () => testVoices;
+              speechSynthesis.speak = item => testSpeech.push([item.text,item.voice?.name]);
+              const play = HTMLMediaElement.prototype.play;
+              window.clips = [];
+              HTMLMediaElement.prototype.play = function() {
+                this.addEventListener('playing', () => clips.push(this.currentSrc.split('/').pop()), {once:true});
+                return play.call(this);
+              };
+            }""")
+            sound = page.locator(".stage-voice")
+            sound.click()
+
+            def recorded(*keys):
+                file_names = [voice[cues[k]]["file"] for k in keys]
+                page.wait_for_function("files=>files.includes(window.clips.at(-1))", arg=file_names, timeout=12000)
+                expect(bubble.locator(".waveform")).to_be_visible()
+                expect(page.locator(".stage-top .voice-note")).to_have_count(0)
+                assert not page.evaluate("testSpeech.length")
+                page.evaluate("clips.length=0")
+
             send("最後のライブで青いタオルを振ったのが思い出だよ")
             expect_personal("青いタオル")
-            if not is_phone:
-                expect(page.locator(".stage-top .voice-note")).to_contain_text("字幕")
-                assert not page.evaluate("testSpeech.some(([text]) => text.includes('青いタオル'))")
-                page.evaluate("testVoices.push({name:'Local Japanese',lang:'ja-JP',localService:true})")
+            recorded("prompt")
+            page.evaluate("testVoices.push({name:'Local Japanese',lang:'ja-JP',localService:true})")
             expect(send("おやすみ")).not_to_contain_text("青いタオル")
             send("また寂しくなった")
             expect_personal("青いタオル")
-            if not is_phone:
-                page.wait_for_function("""testSpeech.some(([text, voice]) =>
-                  text.includes('青いタオル') && voice === 'Local Japanese')""")
-                page.locator(".stage-voice").click()
+            recorded("again", "together")
+            send("二階席だったよ")
+            expect_personal("二階席")
+            recorded("scene")
+            send("何色だったっけ？")
+            expect_personal("青いタオル")
+            recorded("detail")
+            sound.click()
+            expect(bubble.locator(".waveform")).to_have_count(0)
+            sound.click()
+            recorded("detail")
+            send("また寂しくなった")
+            expect_personal("二階席")
+            recorded("stay")
+            sound.click()
             page.get_by_role("button", name="動画メッセージ", exact=True).click()
             expect(bubble.locator(".quote-source")).to_contain_text("動画メッセージ")
             expect(bubble.locator("p")).not_to_contain_text("青いタオル")
@@ -155,6 +183,23 @@ def personal_conversation(browser, url):
             expect(field).to_be_visible()
             expect(page.locator(".chat-message")).to_have_count(0)
             expect(page.locator("body")).not_to_contain_text("虹の旗")
+            # An incident should not be read back, stored as an archival quote,
+            # or sent to a device voice even if media playback is unavailable.
+            page.evaluate("""() => {
+              window.testSpeech = [];
+              window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+              speechSynthesis.getVoices=()=>[{name:"Local Japanese",lang:"ja-JP",localService:true}];
+              speechSynthesis.speak=x=>testSpeech.push(x.text);
+              window.Audio=undefined;
+            }""")
+            invite.click()
+            expect(send("この前、怖い思いをした")).to_have_text(cues["gentle"])
+            expect(bubble.locator(".memory-excerpt")).to_have_count(0)
+            sound.click()
+            expect(page.locator(".stage-top .voice-note")).to_contain_text("字幕")
+            expect(bubble.locator(".waveform")).to_have_count(0)
+            assert not page.evaluate("testSpeech.length")
+            end()
             assert not errors, errors
         print(f"Personal conversation {width}x{height} PASS", flush=True)
 

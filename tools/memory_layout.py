@@ -26,21 +26,17 @@ def memory_section():
         '(0,r.jsx)("i",{className:"memory-icon "+icon,"aria-hidden":true}),label]},icon))}),'
         'activeQuote&&(0,r.jsxs)("div",{className:"memory-reading",children:['
         '(0,r.jsx)("small",{children:quoteCaption(activeQuote)}),(0,r.jsx)("p",{children:activeQuote.text}),'
-        'activeQuote.kind==="cheki"&&(0,r.jsxs)("label",{className:"cheki-picker",children:['
-        '(0,r.jsx)("span",{children:"チェキを選ぶ"}),'
-        '(0,r.jsx)("select",{"aria-label":"チェキを選ぶ",value:activeQuote.source,onChange:event=>{'
-        'const choice=event.currentTarget.selectedOptions[0];W("チェキ "+choice.value,undefined,"チェキ · "+choice.label)},'
-        'children:chekiByDate.map(card=>(0,r.jsx)("option",{value:card.source,'
-        'children:card.dateLabel+"　"+card.scene},card.source))})]})]})]})'
+        '(0,r.jsx)(MemoryPicker,{kind:activeQuote.kind,current:activeQuote,'
+        'choose:(text,label,id)=>W(text,undefined,label,id)})]})]})'
     )
     return js, html
 
 
 def apply_memory_layout(js, html, replace_once):
     menu_js, menu_html = memory_section()
-    # Route on the unique card key while showing the selected date and scene in history.
+    # Route on a unique passage or card key while showing the selected date and scene in history.
     # historyLabel false: a collection button, which logs nothing for the visitor and keeps their draft.
-    js = replace_once(js, 'function W(e=L,meetVoice){', 'function W(e=L,meetVoice,historyLabel){')
+    js = replace_once(js, 'function W(e=L,meetVoice){', 'function W(e=L,meetVoice,historyLabel,videoId){')
     js = replace_once(js, 'if(meetVoice===undefined)k("");', 'if(meetVoice===undefined&&historyLabel===undefined)k("");')
     js = replace_once(js, 'O(t=>[...t.slice(-14),{role:"user",content:e}]);',
                       'historyLabel===false||O(t=>[...t.slice(-14),{role:"user",content:historyLabel??e}]);')

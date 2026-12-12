@@ -7,6 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
+from room_target import ROOM
 from check_personal_conversation import personal_conversation
 from room_display import MEET_MODE_ENABLED
 
@@ -14,14 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 COLLECTION_HEADING = "特典会でもらった言葉"
 QUOTE_LABEL = "動画メッセージ"
 CHEKI_LABEL = "チェキメッセージ"
+VIDEO_SOURCES = json.loads((ROOT / "room/video-sources.json").read_bytes())
 
 
 def choose(page, key):
-    select = page.get_by_role("combobox", name="れおなの衣装")
-    if select.is_visible():
-        select.select_option(key)
-    else:
-        page.locator(f'.outfit-switch input[value="{key}"]').check()
+    page.get_by_role("combobox", name="衣装", exact=True).select_option(key)
 
 
 def open_expressions(page):
@@ -29,6 +27,54 @@ def open_expressions(page):
     if toggle.get_attribute("aria-expanded") != "true":
         toggle.click()
     return page.get_by_role("group", name="表情の選択")
+
+
+def hairstyles(page):
+    picker = page.get_by_role("combobox", name="髪型", exact=True)
+    avatar = page.locator(".character-canvas")
+    expect(picker).to_have_value("long")
+    expect(picker.locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
+    picker.select_option("short")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ショート"), timeout=35000)
+    page.add_init_script(r"""(() => {
+        const poses = new WeakMap(), draw = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+            const result = draw.call(this, source, ...args);
+            if (this.canvas.width === 1024 && this.canvas.height === 3302) {
+                if (source instanceof HTMLImageElement && /\/wardrobe\/(short|twintails)\//.test(source.src)) {
+                    poses.set(this.canvas, new URL(source.src).pathname.split('/').slice(-2).join('/'));
+                } else if (poses.has(source) && args.length === 2 && args[0] === 0 && args[1] === 0) {
+                    window.paintedHairPose = poses.get(source);
+                }
+            }
+            return result;
+        };
+    })()""")
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("short")
+    for style, label in [("short", "ショートヘア"), ("twintails", "ツインテール")]:
+        picker.select_option(style)
+        for key, item in json.loads((ROOT / "room/outfits.json").read_bytes()).items():
+            choose(page, key)
+            prefix = label + "、" + item["label"] + "のれおな・"
+            expect(avatar).to_have_attribute("aria-label", re.compile(prefix), timeout=35000)
+            for expression, suffix in [("照れる", "-shy"), ("手を振る", "-wave"),
+                                       ("ステージ笑顔", "-stage-smile"), ("笑う②", "")]:
+                choose_expression(page, expression)
+                page.wait_for_function("name => window.paintedHairPose === name",
+                                       arg=f"{style}/{key}{suffix}.webp", timeout=35000)
+                expect(avatar).to_have_attribute("aria-label", re.compile(re.escape(prefix + expression)))
+    choose(page, "tshirt")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("twintails")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
+    page.get_by_role("button", name="キャラクターを大きく表示").click()
+    expect(picker).to_be_visible()
+    picker.select_option("long")
+    expect(avatar).to_have_attribute("aria-label", re.compile("ロングヘア、Tシャツのれおな"), timeout=35000)
+    page.reload(wait_until="domcontentloaded")
+    expect(picker).to_have_value("long")
 
 
 def choose_expression(page, label):
@@ -44,7 +90,7 @@ def wardrobes(page):
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
         choose_expression(page, "手を振る")
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな・手を振る"))
-        page.wait_for_function("key => localStorage.getItem('reona-room.outfit') === key", arg=key)
+        page.wait_for_function("([name, key]) => localStorage.getItem(name) === key", arg=[ROOM + ".outfit", key])
         page.reload(wait_until="domcontentloaded")
         expect(avatar).to_have_attribute("aria-label", re.compile(item["label"] + "のれおな"), timeout=35000)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -85,11 +131,14 @@ def outfit_poses(page):
         page.wait_for_function("name => window.bodyPainting === name",
                                arg=f"{key}{suffix}.webp", timeout=35000)
 
+    # When run on its own this test starts with the uniform already painted.
+    # Move the arms once so the first portrait is drawn after the observer is installed.
+    choose_expression(page, "手を振る")
     outfits = json.loads((ROOT / "room/outfits.json").read_bytes())
     for key, outfit in outfits.items():
         choose(page, key)
         expect(page.locator(".character-canvas")).to_have_attribute(
-            "aria-label", re.compile(outfit["label"]), timeout=35000)
+            "aria-label", re.compile(outfit["label"] + "のれおな"), timeout=35000)
         for label, suffix in [("笑う②", ""), ("照れる", "-shy"), ("ステージ笑顔", "-stage-smile"),
                               ("ステージ笑顔", "-stage-smile"),
                               ("手を振る", "-wave"), ("いつもの", "")]:
@@ -99,10 +148,12 @@ def outfit_poses(page):
     expect_painting("sailor", "")
     send(page, "照れて")
     expect_painting("sailor", "-shy")
-    choose(page, "stage")
-    send(page, "アンコール！")
-    expect_painting("stage", "-stage-smile")
-    expect_painting("stage", "")
+    for key in ("stage2", "stage3", "stage4", "stage"):
+        choose(page, key)
+        expect_painting(key, "")
+        send(page, "アンコール！")
+        expect_painting(key, "-stage-smile")
+        expect_painting(key, "")
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     rail = page.get_by_role("group", name="表情の選択")
     # The expanded list is folded behind one button and closes after each choice.
@@ -340,16 +391,18 @@ def support_conversation(page):
     page.clock.resume()
 
 
-def cheki_date(line):
-    day = date.fromisoformat(line["date"])
+def message_date(line):
+    raw = line.get("date") or VIDEO_SOURCES.get(line["source"], {}).get("recordedOn")
+    if not raw:
+        return ""
+    day = date.fromisoformat(raw)
     return f"{day.year}年{day.month}月{day.day}日"
 
 
 def quote_caption(line):
-    # A cheki shows its date; a video shows only its scene (material IDs and timings stay in the source files).
-    if line["source"].startswith("C"):
-        return f'{CHEKI_LABEL} · {line["scene"]}（{cheki_date(line)}）'
-    return f'{QUOTE_LABEL} · {line["scene"]}'
+    kind = CHEKI_LABEL if line["source"].startswith("C") else QUOTE_LABEL
+    day = message_date(line)
+    return f'{kind} · {line["scene"]}' + (f"（{day}）" if day else "")
 
 
 def check_bubble(page, line):
@@ -427,7 +480,8 @@ def quotations(page):
     assert len(cheki) == len({line["id"] for line in cheki}) == 79
     first, _, guest_seats = lines[:3]
     assert [line["id"] for line in lines[:3]] == ["memory-v04", "memory-v06-b", "memory-v11"]
-    assert quote_caption(guest_seats) == QUOTE_LABEL + " · " + guest_seats["scene"]
+    assert quote_caption(guest_seats) == QUOTE_LABEL + " · " + guest_seats["scene"] + "（2022年3月15日）"
+    assert VIDEO_SOURCES["V10"]["recordedOn"] == "2020-11-28"
     longest = max(lines, key=lambda line: len(line["text"]))
     for index, card in enumerate(cheki):
         check_collection_item(page, CHEKI_LABEL, card)
@@ -440,14 +494,14 @@ def quotations(page):
     picker = page.get_by_role("combobox", name="チェキを選ぶ", exact=True)
     expect(picker).to_have_value(cheki[0]["source"])
     by_date = sorted(cheki, key=lambda card: (card["date"], card["source"]))
-    labels = [cheki_date(card) + "　" + card["scene"] for card in by_date]
+    labels = [message_date(card) + "　" + card["scene"] for card in by_date]
     assert picker.locator("option").all_text_contents() == labels
     assert len(set(labels)) == len(cheki)
     expect(picker.locator("option:checked")).to_have_text("2019年3月9日　バーチャルれおなへのリクエスト")
     same_day = [card for card in by_date if card["date"] == "2017-09-02"]
     assert len(same_day) == 2
     for card in same_day:
-        label = cheki_date(card) + "　" + card["scene"]
+        label = message_date(card) + "　" + card["scene"]
         picker.select_option(label=label)
         expect(page.locator(".chat-message.user p").last).to_have_text("チェキ · " + label)
         check_bubble(page, card)
@@ -472,6 +526,25 @@ def quotations(page):
     reply = send(page, "関係者席の思い出")
     expect(reply.locator("p")).to_have_text(guest_seats["text"])
     expect(reply.locator("small")).to_have_text(quote_caption(guest_seats))
+    video_picker = page.get_by_role("combobox", name="動画を選ぶ", exact=True)
+    expect(video_picker).to_have_value(guest_seats["id"])
+    ordered = sorted(lines, key=lambda line: (VIDEO_SOURCES[line["source"]].get("recordedOn") or "9999",
+                                              line["source"], line["start"]))
+    titles = ["　".join(filter(None, [message_date(line), line["scene"]])) for line in ordered]
+    assert video_picker.locator("option").all_text_contents() == titles
+    assert sum(line["source"] == "V06" for line in ordered) == 2
+    draft = page.get_by_role("textbox", name="キャラクターへのメッセージ")
+    draft.fill("入力中の文")
+    draft.blur()
+    for line, title in zip(ordered, titles):
+        video_picker.select_option(line["id"])
+        expect(video_picker).to_have_value(line["id"])
+        expect(page.locator(".chat-message.user p").last).to_have_text("動画 · " + title)
+        expect(page.locator(".memory-reading small")).to_have_text(quote_caption(line))
+        check_bubble(page, line)
+    expect(draft).to_have_value("入力中の文")
+    assert video_picker.evaluate("el => el.getBoundingClientRect().right <= innerWidth")
+    check_collection_item(page, QUOTE_LABEL, lines[(lines.index(ordered[-1]) + 1) % len(lines)])
     expect(send(page, "こんにちは").locator("small")).to_contain_text("創作")
     expect(page.locator(".dialogue-meta small")).to_have_count(0)
     expect(page.locator(".memory-reading")).to_have_count(0)
@@ -518,7 +591,12 @@ def voice(page):
         texts.extend(text for group in collection.values() for text in group)
     texts.extend(json.loads((ROOT / "room/memory-lines.json").read_bytes()).values())
     texts.append("ここは、れおなをイメージしたお部屋だよ。気になるセリフがあったら、話しかけてみてね。")
-    rows = [bank[text] for text in texts]
+    continued = json.loads((ROOT / "room/next-lines.json").read_bytes())
+    texts.extend(line for _, *group in continued.values() for line in group)
+    assert not set(texts) - bank.keys()
+    rows = list(bank.values())
+    assert all(len(r["vowels"]) == len(r["envelope"]) and set(r["vowels"]) <= set("aiueon-")
+               and r["vowels"].strip("-") for r in rows)
     assert all(min(r["envelope"]) >= 0 and max(r["envelope"]) > 20 for r in rows)
     page.evaluate("""async rows => {
       const decoder = new AudioContext();
@@ -661,7 +739,7 @@ def room_controls(page):
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     expect(page.get_by_role("button", name="音声をオフにする")).to_have_count(1)
     assert page.locator(".stage-top").evaluate("""bar => {
-      const visible = [...bar.querySelectorAll(':scope > fieldset, :scope > button, .room-display-trigger')]
+      const visible = [...bar.querySelectorAll(':scope > .outfit-picker, :scope > button, .room-display-trigger')]
         .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect()).sort((a,b) => a.left-b.left);
       return visible.every((r,i) => r.left >= 0 && r.right <= innerWidth+1 && (!i || visible[i-1].right <= r.left+1));
     }"""), "The expanded wardrobe and controls overlap"
@@ -683,7 +761,7 @@ def room_controls(page):
     expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
-    wardrobe = page.locator(".stage-top .outfit-switch")
+    wardrobe = page.locator(".stage-top .outfit-picker")
     default_toolbar = (wardrobe.bounding_box(), settings.bounding_box())
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
@@ -795,6 +873,12 @@ def check_focus_memories(page, cheki):
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     expect(toggle).to_be_focused()
+    videos = json.loads((ROOT / "room/video-lines.json").read_bytes())
+    for line in (line for line in videos if line["source"] == "V06"):
+        toggle.click()
+        menu.get_by_role("combobox", name="動画を日付で選ぶ").select_option(line["id"])
+        expect(menu).to_have_count(0)
+        check_bubble(page, line)
     card = sorted(cheki, key=lambda line: (line["date"], line["source"]))[-1]
     toggle.click()
     menu.get_by_role("combobox", name="チェキを日付で選ぶ").select_option(card["source"])
@@ -865,7 +949,7 @@ def full_body_view(page):
           const opaque=(y, rows) => ctx.getImageData(0,y,w,rows).data.some((v,i)=>i%4===3&&v>130);
           return !opaque(0,2) && !opaque(h-2,2) && opaque(Math.floor(h*.86),Math.floor(h*.13));
         }""", timeout=12000)
-    for outfit in ("uniform", "stage", "sailor", "maid"):
+    for outfit in json.loads((ROOT / "room/outfits.json").read_bytes()):
         choose(page, outfit)
         expect(page.locator(".portrait-window")).to_have_attribute("aria-busy", "false")
         check_paint()
@@ -971,7 +1055,7 @@ def mobile_conversation(browser, url):
 
 def main():
     parser = argparse.ArgumentParser()
-    checks = {"wardrobe": wardrobes, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
+    checks = {"wardrobe": wardrobes, "hair": hairstyles, "poses": outfit_poses, "ruffle": maid_ruffle, "originals": originals,
               "expressions": personal_expressions, "portrait-tap": portrait_tap, "smiles": smile_variants, "support": support_conversation,
               "quotations": quotations, "voice": voice, "controls": room_controls, "picker": shared_expression_menu,
               "touch": touch_typing, "meet": meet_face, "text": readable_text, "framing": full_body_view}
@@ -990,7 +1074,12 @@ def main():
             initial = browser.new_context(java_script_enabled=False)
             page = initial.new_page()
             page.goto(url)
-            assert page.locator(".outfit-switch option").all_text_contents() == ["ブレザー", "ステージ衣装", "セーラー服", "メイド服"]
+            expect(page.get_by_text("衣装", exact=True)).to_be_visible()
+            expect(page.get_by_text("髪型", exact=True)).to_be_visible()
+            assert page.get_by_role("combobox", name="衣装").locator("option").all_text_contents() == [
+                "ブレザー", "ステージ衣装", "ステージ衣装②", "ステージ衣装③", "ステージ衣装④",
+                "セーラー服", "メイド服", "Tシャツ"]
+            expect(page.get_by_role("combobox", name="髪型").locator("option")).to_have_text(["ロング", "ショート", "ツインテール"])
             expect(page.locator(".stage .focus-expression-toggle")).to_have_text("表情 · いつもの")
             expect(page.locator(".emotion-section, #focus-expression-list")).to_have_count(0)
             room_labels(page)

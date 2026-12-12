@@ -16,6 +16,8 @@ def suggestions(choices, static=False):
             f'<button type="button">{escape(choice)}</button>' for choice in choices
         ) + '</div>'
     values = json.dumps(choices, ensure_ascii=False, separators=(",", ":"))
+    if choices == STARTERS:
+        values = "(followUpPrompts[H.current.lastTurn] ?? " + values + ")"
     return ('(0,r.jsx)("div",{className:"suggestions",children:' + values +
             '.map(choice=>(0,r.jsx)("button",{type:"button",onClick:()=>W(choice),children:choice},choice))})')
 
@@ -46,6 +48,7 @@ def install(js, html, replace):
     js = replace(js, bubble, bubble + '"data-greeting":!N&&!visualOnly&&!meetOpen&&!conversationActive?"":undefined,')
     js = replace(js, "const renderChatForm=", """const [entryStarted,setEntryStarted]=(0,n.useState)(false);
     const conversationActive = entryStarted || U.length > 0 || L.length > 0;
+    const linkedQuote = !activeQuote && suggestedKeepsake(H.current);
     const renderChatForm=""")
     js = replace(js, 'value:L,onChange:e=>k(e.target.value),maxLength:600',
                  'value:L,onFocus:()=>setEntryStarted(true),onChange:e=>k(e.target.value),maxLength:600')
@@ -57,6 +60,11 @@ def install(js, html, replace):
                                      ("emotion-section", "memory-section", "conversation-section", "quotes-section")]
     note = js.index('(0,r.jsx)("ul",{className:"connection-note"', quotes)
     archive_js = js[archive:chat]
+    choices = '(0,r.jsx)("div",{className:"memory-choices"'
+    archive_js = replace(archive_js, choices,
+        '''linkedQuote&&(0,r.jsxs)("button",{type:"button",className:"linked-quote",
+        onClick:()=>W(linkedQuote.kind==="cheki" ? "チェキ "+linkedQuote.source : linkedQuote.scene,undefined,false),
+        children:[(0,r.jsx)("small",{children:"今の話にまつわる言葉"}),(0,r.jsx)("span",{children:quoteCaption(linkedQuote)})]}),''' + choices)
     history_and_form = js[js.index("U.length>0&&", chat):quotes].removesuffix("]}),")
     quote_buttons = js[js.index('(0,r.jsx)("div",{className:"quote-buttons"', quotes):note].removesuffix("]}),")
 

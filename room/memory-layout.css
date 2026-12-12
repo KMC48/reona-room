@@ -110,7 +110,7 @@
 }
 .memory-reading small { color: #79545d; font-size: 11px; }
 .memory-reading p { margin: 5px 0 0; font-size: 14px; line-height: 1.7; white-space: pre-line; }
-.cheki-picker {
+.memory-picker {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -118,8 +118,8 @@
   color: #6d514b;
   font-size: 12px;
 }
-.cheki-picker span { flex-shrink: 0; }
-.cheki-picker select {
+.memory-picker span { flex-shrink: 0; }
+.memory-picker select {
   flex: 1;
   min-width: 0;
   max-width: 100%;
@@ -130,7 +130,7 @@
   background: #fffaf4;
   font: inherit;
 }
-.cheki-picker select:focus-visible { outline: 2px solid #86505a; outline-offset: 2px; }
+.memory-picker select:focus-visible { outline: 2px solid #86505a; outline-offset: 2px; }
 .meet-entry {
   margin-top: 20px;
   padding-top: 16px;

@@ -15,6 +15,8 @@ from room_ux import room_ux
 from smile_render import install as install_smile_render
 from smile_controls import install as install_smile_controls
 from room_display import install as install_room_display
+from performance import install as install_performance
+from room_target import PREFIX, ROOM
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -22,9 +24,11 @@ CHUNKS = ROOT / "_next/static/chunks/app"
 STYLES = ROOT / "_next/static/css"
 BASE_PAGE = "page-85ca1bae30425368.js"
 BASE_STYLE = "c5594f4971dbb2e1.css"
-PREFIX = "/reona-room/"
 COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 VIDEO_LABEL, CHEKI_LABEL = (label for _, label in COLLECTIONS)
+HAIR_LABELS = {"long": "ロング", "short": "ショート", "twintails": "ツインテール"}
+# Long hair is part of the full-body painting. The ties sit above the bob crop.
+HAIR_CROPS = {"short": (205, 288), "twintails": (205, 144)}
 
 
 def sub_once(text, before, after):
@@ -37,29 +41,39 @@ def fingerprint(data):
     return sha256(data).hexdigest()[:16]
 
 
+def picker_html(kind, caption, choices, selected):
+    options = ''.join(
+        f'<option value="{key}"' + (' selected=""' if key == selected else '') + f'>{escape(label)}</option>'
+        for key, label in choices.items()
+    )
+    return (f'<label class="appearance-picker {kind}-picker"><span id="{kind}-caption">{caption}</span>'
+            f'<select aria-labelledby="{kind}-caption">{options}</select></label>')
+
+
 def wardrobe(script, html):
     outfits = json.loads((DATA / "outfits.json").read_bytes())
-    labels, options, catalogue, rigs = [], [], {}, {}
+    catalogue, rigs = {}, {}
     for key, item in outfits.items():
-        label = escape(item["label"])
-        default = key == "uniform"
-        selected = ' selected=""' if default else ''
-        checked = ' checked=""' if default else ''
-        options.append(f'<option value="{key}"{selected}>{label}</option>')
-        labels.append(f'<label><input type="radio" name="reona-outfit"{checked} value="{key}"/><span><i class="fabric-{key}" aria-hidden="true"></i>{label}</span></label>')
-        catalogue[key] = {"label": item["label"]}
+        variants = {style: {"left": left, "top": top} for style, (left, top) in HAIR_CROPS.items()}
+        catalogue[key] = {"label": item["label"], "hair": variants}
+        if item["rig"] == "stage":
+            catalogue[key]["stage"] = True
         rigs[key] = {"base": item["rig"], **item.get("motion", {})}
         paintings = {"portrait": f"{key}.webp", "wave": f"{key}-wave.webp",
                      "shy": f"{key}-shy.webp", "stageSmile": f"{key}-stage-smile.webp"}
         for pose, filename in paintings.items():
             file = f"wardrobe/{filename}"
             catalogue[key][pose] = PREFIX + file + "?v=" + fingerprint((ROOT / file).read_bytes())[:10]
-    selector = '<select aria-label="れおなの衣装">' + ''.join(options) + '</select>'
-    fieldset = '<fieldset class="outfit-switch"><legend class="sr-only">れおなの衣装</legend>' + selector + ''.join(labels) + '</fieldset>'
-    html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>', lambda _: fieldset, html, count=1)
+            for style, variant in variants.items():
+                patch = f"wardrobe/{style}/{filename}"
+                variant[pose] = PREFIX + patch + "?v=" + fingerprint((ROOT / patch).read_bytes())[:10]
+    labels = {key: item["label"] for key, item in outfits.items()}
+    picker = picker_html("outfit", "衣装", labels, "uniform")
+    html, count = re.subn(r'<fieldset class="outfit-switch">.*?</fieldset>|<label class="appearance-picker outfit-picker">.*?</label>',
+                          lambda _: picker, html, count=1)
     assert count == 1
     start = script.index("let V={uniform:")
-    end = script.index(',Y="reona-room.outfit"', start)
+    end = script.index(f',Y="{ROOM}.outfit"', start)
     profiles = "const outfitRig=Object.fromEntries(Object.entries(" + json.dumps(rigs, **COMPACT) + ").map(([key,{base,...overrides}])=>[key,Object.keys(overrides).length?{...F[base],...overrides}:F[base]]));"
     script = script[:start] + profiles + "let V=" + json.dumps(catalogue, **COMPACT) + script[end:]
     start = script.index('async function W(e){')
@@ -74,6 +88,8 @@ def wardrobe(script, html):
     script = sub_once(script, 'es=ea?n.wave:n.portrait', 'es=bodyForEmotion(n,ee.emotion)')
     script = sub_once(script, '"stage"===localStorage.getItem(Y)&&(e="stage")', 'const saved=localStorage.getItem(Y);if(Object.hasOwn(V,saved))e=saved')
     script = sub_once(script, 'ea?F[n.outfit]:null', 'ea?outfitRig[n.outfit]:null')
+    script = sub_once(script, 'if (outfit !== "stage") return null;', 'if (!V[outfit]?.stage) return null;')
+    script = sub_once(script, '(!o || C!=="stage")', '(!o || !V[C]?.stage)')
     script = sub_once(script, 'arm===F.uniform?[.52,9.5]:[.26,4.8]', 'arm.registration??(arm===F.uniform?[.52,9.5]:[.26,4.8])')
     script = sub_once(script, 'function makeWaveLayer(', (DATA / "maid-wave.js").read_text("utf8") + '\nfunction makeWaveLayer(')
     script = sub_once(script, 'setTransform(1,slope,0,1,0,offset-slope*(820-x))',
@@ -85,8 +101,47 @@ def wardrobe(script, html):
         continue;
       }
       hand.data[i+3]=Math.round(original[i+3]*inside);''')
-    select_js = '(0,r.jsx)("select",{"aria-label":"れおなの衣装",value:C??"uniform",onChange:event=>P(event.target.value),children:Object.keys(V).map(key=>(0,r.jsx)("option",{value:key,children:V[key].label},key))}),'
-    script = sub_once(script, 'Object.keys(V).map(e=>(0,r.jsxs)("label"', select_js + 'Object.keys(V).map(e=>(0,r.jsxs)("label"')
+    start = script.index('(0,r.jsxs)("fieldset",{className:"outfit-switch"')
+    end = script.index('C&&(0,r.jsxs)("div",{className:"room-display-menu"', start)
+    script = script[:start] + ('(0,r.jsx)(AppearancePicker,{kind:"outfit",caption:"衣装",'
+                              'value:C??"uniform",onSelect:P,choices:outfitLabels}),') + script[end:]
+    component = (DATA / "appearance-picker.js").read_text("utf8")
+    script = sub_once(script, 'function bodyForEmotion(', component + '\nconst outfitLabels=' +
+                      json.dumps(labels, **COMPACT) + ';\nfunction bodyForEmotion(')
+    return script, html
+
+
+def hairstyle_switch(script, html):
+    control = picker_html("hair", "髪型", HAIR_LABELS, "long")
+    script = sub_once(script, 'const outfitLabels=', 'const hairLabels=' +
+                      json.dumps(HAIR_LABELS, **COMPACT) + ';\nconst outfitLabels=')
+    html = re.sub(r'<select class="hair-switch"[^>]*>.*?</select>|<label class="appearance-picker hair-picker">.*?</label>',
+                  '', html, count=1)
+    html = sub_once(html, '<div class="stage-caption"', control + '<div class="stage-caption"')
+    anchor = '(0,r.jsxs)("div",{className:"stage-caption"'
+    script = sub_once(script, anchor, '(0,r.jsx)(AppearancePicker,{kind:"hair",caption:"髪型",'
+                      'value:hairStyle,onSelect:setHairStyle,choices:hairLabels}),' + anchor)
+    script = sub_once(script, '[C,P]=(0,n.useState)(null),',
+                      '[C,P]=(0,n.useState)(null),[hairStyle,setHairStyle]=(0,n.useState)("long"),')
+    script = sub_once(script, 'const saved=localStorage.getItem(Y);',
+                      f'const savedHair=localStorage.getItem("{ROOM}.hair");'
+                      'if(Object.hasOwn(hairLabels,savedHair))setHairStyle(savedHair);const saved=localStorage.getItem(Y);')
+    script = sub_once(script, 'e=>{setReadyOutfit(e);try{localStorage.setItem(Y,e)}',
+                      '(e,hair)=>{setReadyOutfit(e);try{localStorage.setItem(Y,e);'
+                      f'localStorage.setItem("{ROOM}.hair",hair)}}')
+    script = sub_once(script, 'K,{outfit:C,emotion:e', 'K,{outfit:C,hairStyle,emotion:e')
+    script = sub_once(script, 'function K({outfit:e,emotion:t', 'function K({outfit:e,hairStyle,emotion:t')
+    script = sub_once(script, 'W(e).then(a=>', 'W(e,hairStyle).then(a=>')
+    # Keep the elastics fixed to the head, easing into the motion at the ends.
+    script = sub_once(script, 'hair:1.9*Math.sin', 'hairStyle:n.hairStyle,hair:1.9*Math.sin')
+    script = sub_once(script, '*H(505,930,t)*(1-H(1010,1135,t))',
+                      '*(a.hairStyle==="short" ? .5*H(330,475,t)*(1-H(490,555,t)) : '
+                      'a.hairStyle==="twintails" ? 1.45*H(310,890,t)*(1-H(995,1100,t)) : '
+                      'H(505,930,t)*(1-H(1010,1135,t)))')
+    script = sub_once(script, 'u(e),s(e)', 'u({outfit:e,hairStyle}),s(e,hairStyle)')
+    script = sub_once(script, '[e,p,s]);let f=!m&&(!h||h!==e),v=h?`${V[h].label}のれおな',
+                      '[e,hairStyle,p,s]);let f=!m&&(!h||h.outfit!==e||h.hairStyle!==hairStyle),'
+                      'v=h?`${hairLabels[h.hairStyle]}${h.hairStyle==="twintails"?"":"ヘア"}、${V[h.outfit].label}のれおな')
     return script, html
 
 
@@ -157,10 +212,10 @@ def attribution(js, html):
 
 def expression_voice(js):
     js = sub_once(js, '((e,t=d)=>{let a=++z.current;',
-                  '((e,t=d,emotion)=>{const teary = emotion === "cry";let a=++z.current;')
-    js = sub_once(js, '$(s,aloud)', '$(s,aloud,e)')
+                  '((e,t=d,emotion,recordingOnly=false)=>{const teary = emotion === "cry";let a=++z.current;')
+    js = sub_once(js, '$(s,aloud)', '$(s,aloud,e,excerpt!==null)')
     js = sub_once(js, 'const changeVoice=e=>{h(e),j(""),e?$(a,!0):stopRoomSpeech()}',
-                  'const changeVoice=enabled=>{h(enabled),j(""),enabled?$(a,true,e):stopRoomSpeech()}')
+                  'const changeVoice=enabled=>{h(enabled),j(""),enabled?$(a,true,e,memoryExcerpt!==null):stopRoomSpeech()}')
     js = sub_once(js, 'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback)',
                   'startReonaAudio(slot, clip, clock, stillCurrent, finished, fallback, teary)')
     js = sub_once(js, 'r,systemVoice)}catch', 'r,systemVoice,teary)}catch')
@@ -182,7 +237,9 @@ def voice_bank(js, required_texts):
     readings = {}
     for text, entry in bank.items():
         assert (ROOT / "voice" / entry["file"]).is_file()
-        clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii")]
+        cues = entry["vowels"]
+        assert len(cues) == len(entry["envelope"]) and set(cues) <= set("aiueon-"), entry["file"]
+        clips[text] = [entry["file"], b64encode(bytes(entry["envelope"])).decode("ascii"), cues]
         if "reading" in entry:
             readings[text] = entry["reading"]
     js = sub_once(js, "new SpeechSynthesisUtterance(e)",
@@ -208,6 +265,9 @@ def build():
     memory_lines = json.loads((DATA / "memory-lines.json").read_bytes())
     dialogue = (DATA / "dialogue.js").read_text("utf8").replace("ORIGINAL_TOPICS", json.dumps(topics, **COMPACT))
     dialogue = sub_once(dialogue, "EXPRESSION_LINES", json.dumps(expressions, **COMPACT))
+    continued = json.loads((DATA / "next-lines.json").read_bytes())
+    dialogue += "\n" + sub_once((DATA / "continuation.js").read_text("utf8"), "NEXT_LINES", json.dumps(continued, **COMPACT))
+    dialogue += "\n" + (DATA / "keepsake-replies.js").read_text("utf8")
     dialogue += "\n" + sub_once((DATA / "support-dialogue.js").read_text("utf8"), "SUPPORT_LINES", json.dumps(support, **COMPACT))
     dialogue += "\n" + sub_once((DATA / "personal-memory.js").read_text("utf8"), "MEMORY_LINES", json.dumps(memory_lines, **COMPACT))
     dialogue = sub_once(dialogue, "VIDEO_LABEL", json.dumps(VIDEO_LABEL, **COMPACT))
@@ -228,9 +288,14 @@ def build():
     assert all(line["cue"].strip() for line in video)
     assert all(line["emotion"] in {"neutral", "wave", "shy", "happy", "angry", "cry"} for line in video)
     assert all(0 <= line["start"] < line["end"] <= sources[line["source"]]["seconds"] for line in video)
+    # Only the capture date (MP4 udta/date or QuickTime creationdate) of the matching SHA-256.
+    # File timestamps and movie header times may be from a later export.
+    for line in video:
+        if recorded_on := sources[line["source"]].get("recordedOn"):
+            line["date"] = date.fromisoformat(recorded_on).isoformat()
     dialogue = dialogue.replace("VIDEO_LINES", json.dumps(video, **COMPACT))
     js = sub_once(js, "function careReply(", dialogue + "\nfunction careReply(")
-    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined)||")
+    js = sub_once(js, "(meetVoice!==undefined&&meetTopicReply(e))||", "extraRoomReply(e,H.current,meetVoice!==undefined,videoId)||")
     js = sub_once(js, 'audienceCheer ? normalized.replace', '(audienceCheer || /(?:ずっと|いつも)応援して(?:る|います)/u.test(normalized)) ? normalized.replace')
     original_prompts = ["話を聞いて", "ちょっと不安", "手を振って"]
     prompts = [*original_prompts, "お腹すいた", "チェキ撮ろう"]
@@ -259,14 +324,23 @@ def build():
     js = room_ux(js, sub_once)
     js, html = install_smile_controls(js, html, sub_once)
     js, html = install_room_display(js, html, sub_once)
+    js, html = hairstyle_switch(js, html)
+    js = sub_once(js, '||careReply(e,H.current,live?.emotion==="stageSmile")',
+                  '||(!live && meetVoice===undefined && conversationalReply(e,H.current,hairStyle,C))||careReply(e,H.current,live?.emotion==="stageSmile")')
+    js = sub_once(js, 't(e),F(e=>e+1),i(s),$(s,aloud)',
+                  'H.current.lastTurn=quote?.id ?? replyKeys.get(s);t(e),F(e=>e+1),i(s),$(s,aloud)')
+    js = sub_once(js, 'listeningLines[2]]):"今は用意された言葉で返す、ひとこと会話だよ。「応援して」や「一緒にお茶しよう」って、話しかけてみてね。"',
+                  'listeningLines[2]]):continuation(H.current,"retry").text')
     required = {line["text"] for line in video + cheki}
     required.update(memory_lines.values())
+    required.update(line for _, *lines in continued.values() for line in lines)
     required.update(text for topic in topics for text in topic["lines"])
     for collection in (expressions, support):
         required.update(text for group in collection.values() for text in group)
     js = voice_bank(js, required)
     js = expression_voice(js)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css"])
+    js = install_performance(js, sub_once)
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

@@ -5,9 +5,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
 from urllib.parse import unquote, urlsplit
+from room_target import PREFIX
 
 ROOT = Path(__file__).resolve().parents[1]
-PREFIX = "/reona-room/"
 
 
 @contextmanager

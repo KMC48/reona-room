@@ -2,13 +2,20 @@
 const originalTopics = ORIGINAL_TOPICS.map(topic => ({...topic, match: new RegExp(topic.pattern, "u")}));
 const expressionReplies = Object.fromEntries(Object.entries(EXPRESSION_LINES)
   .map(([emotion, additions]) => [emotion, [...additions, ..._[emotion]]]));
-const videoLines = VIDEO_LINES;
-const videoLabel = VIDEO_LABEL;
-const chekiLines = CHEKI_LINES.map(line => {
+function memoryLine(line, kind) {
+  if (!line.date) return {...line, kind, dateLabel: ""};
   const [year, month, day] = line.date.split("-").map(Number);
-  return {...line, kind: "cheki", dateLabel: `${year}年${month}月${day}日`};
-});
-const chekiByDate = [...chekiLines].sort((a, b) => a.date.localeCompare(b.date) || a.source.localeCompare(b.source));
+  return {...line, kind, dateLabel: `${year}年${month}月${day}日`};
+}
+function byRecordingDate(a, b) {
+  if (!a.date || !b.date) return Number(!a.date) - Number(!b.date);
+  return a.date.localeCompare(b.date) || a.source.localeCompare(b.source) || a.start - b.start;
+}
+const videoLines = VIDEO_LINES.map(line => memoryLine(line, "video"));
+const videoLabel = VIDEO_LABEL;
+const chekiLines = CHEKI_LINES.map(line => memoryLine(line, "cheki"));
+const videoByDate = [...videoLines].sort(byRecordingDate);
+const chekiByDate = [...chekiLines].sort(byRecordingDate);
 const chekiLabel = CHEKI_LABEL;
 // Free-text replies use the same continuous passages as the collection.
 const videoCues = videoLines.map(line => ({
@@ -21,12 +28,31 @@ function quoteReply(line) {
 
 // Visitors see the kind and the scene. Material IDs and timings stay in the source files.
 function quoteCaption(line) {
-  // A cheki's date means something to visitors; a video's material ID and timing do not.
-  if (line.kind === "cheki") return chekiLabel + " · " + line.scene + "（" + line.dateLabel + "）";
-  return videoLabel + " · " + line.scene;
+  const label = line.kind === "cheki" ? chekiLabel : videoLabel;
+  return label + " · " + line.scene + (line.dateLabel ? "（" + line.dateLabel + "）" : "");
 }
 
-function extraRoomReply(message, memory, inMeet) {
+function MemoryPicker({kind, current, choose}) {
+  const video = kind === "video";
+  const title = video ? "動画" : "チェキ";
+  const label = title + (current ? "を選ぶ" : "を日付で選ぶ");
+  // One source video can have several separately selectable passages.
+  const keyOf = line => video ? line.id : line.source;
+  const options = (video ? videoByDate : chekiByDate).map(line =>
+    (0,r.jsx)("option", {value: keyOf(line), children: [line.dateLabel, line.scene].filter(Boolean).join("　")}, keyOf(line)));
+  if (!current) options.unshift((0,r.jsx)("option", {value: "", children: "選んでください"}, "empty"));
+  return (0,r.jsxs)("label", {className: "memory-picker", children: [
+    (0,r.jsx)("span", {children: label}),
+    (0,r.jsx)("select", {"aria-label": label, value: current ? keyOf(current) : "", children: options,
+      onChange: event => {
+        const choice = event.currentTarget.selectedOptions[0];
+        if (choice.value) choose(video ? videoLabel : "チェキ " + choice.value,
+          title + " · " + choice.label, video ? choice.value : undefined);
+      }})
+  ]});
+}
+
+function extraRoomReply(message, memory, inMeet, videoId) {
   const normalized = message.normalize("NFKC").replace(/\s+/gu, "");
   // Explicit requests for a gesture still go through the original gesture routes.
   if (/手を振|手振|照れて|うるうる|泣いて|むくれて|笑って/u.test(normalized)) return null;
@@ -41,7 +67,10 @@ function extraRoomReply(message, memory, inMeet) {
     }
   }
   if (normalized === videoLabel || normalized === "特典会でもらった言葉" || /^(?:動画|ビデオ)の(?:セリフ|せりふ)(?:を?(?:聞かせて|おしえて|教えて))?[。!！]?$/u.test(normalized)) {
-    return quoteReply(chooseCareLine(memory, "video-collection", videoLines));
+    const index = videoId ? videoLines.findIndex(line => line.id === videoId) : (memory.nextVideoIndex ?? 0);
+    if (index < 0) return null;
+    memory.nextVideoIndex = (index + 1) % videoLines.length;
+    return quoteReply(videoLines[index]);
   }
   const matches = videoCues.filter(({line, match}) => line.scene === normalized || match.test(normalized)).map(cue => cue.line);
   if (matches.length) {

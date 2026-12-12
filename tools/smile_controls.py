@@ -21,11 +21,11 @@ function stageAudienceReply(''')
     js = replace(js, 'let s=a||chooseCareLine(H.current,"expression-"+e,expressionReplies[e]);',
                  '''const linesFor = e === "happyTeeth" ? "happy" : expressionChoiceId(e);
   let s=a||chooseCareLine(H.current,"expression-"+linesFor,expressionReplies[linesFor]);''')
-    js = replace(js, 'function W(e=L,meetVoice,historyLabel){', '''const selectExpression=(0,n.useCallback)(id=>{
+    js = replace(js, 'function W(e=L,meetVoice,', '''const selectExpression=(0,n.useCallback)(id=>{
   A(false);
   q(id === "stageSmile" && e === "stageSmile" ? "stageSmileClosed" : id);
 },[e,q]);
-function W(e=L,meetVoice,historyLabel){''')
+function W(e=L,meetVoice,''')
     js = replace(js, 'let et=I.find(t=>t.id===e);', 'let et=I.find(t=>t.id===expressionChoiceId(e));')
     js = replace(js, '"aria-pressed":e===t.id,onClick:()=>{A(!1),q(t.id),setRailOpen(!1)}',
                  '"aria-pressed":et===t,title:t.id==="stageSmile"?"同じボタンでもう一度選ぶと目の開閉を切り替えます":undefined,'

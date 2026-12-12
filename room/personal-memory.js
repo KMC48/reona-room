@@ -1,4 +1,10 @@
 const memoryLines = MEMORY_LINES;
+
+// Only the fixed response goes to the audio player. Even on replay, the
+// visitor's words are a separate, display-only part of the message.
+function memoryResponse(key, excerpt) {
+  return {emotion: "neutral", text: memoryLines[key], excerpt};
+}
 const keepsakeDetail = /(?:赤い|青い|白い|黒い|黄色い|緑の|赤の|青の|紫の|水色の|ピンクの|オレンジの|真っ赤な|真っ白な|おそろいの|お揃いの|手作りの)(?:ペンライト|サイリウム|タオル|花束|リボン|手紙|衣装|マフラー|Tシャツ|ワンピース|チェキ)/u;
 
 // A short memory keeps its setting and action. For a long account, take a
@@ -29,12 +35,12 @@ function personalMemoryReply(message, memory) {
   const text = message.normalize("NFKC").replace(/\s+/gu, "");
   const plain = text.replace(/[。!！?？…〜ー]+$/u, "");
   const fixed = key => ({emotion: "neutral", text: memoryLines[key]});
-  const personal = line => ({emotion: "neutral", text: line, personal: true});
   const lonely = /(?:寂し|淋し|さみし|さびし|恋し)(?!く(?:は)?ない)|会いたくな(?:る|った)|また会いたい/u.test(text);
   const invite = /^(?:(?:あの|自分の|私の|僕の|わたしの|ぼくの)?思い出(?:の話)?(?:を)?(?:ひとつ|一つ|1つ)?(?:だけ)?(?:話したい|話すね|話していい|聞いて(?:ほしい)?|きいて)|思い出をひとつ)$/u.test(plain);
   const recall = /(?:さっき|さきほど)(?:の|話した|伝えた)(?:話|思い出|こと)|(?:私|僕|わたし|ぼく)の思い出(?:を)?(?:覚えて|思い出して|聞かせて)|(?:思い出|あの話)(?:の)?(?:続き|つづき)|何(?:を)?(?:話した|覚えてる)/u.test(plain);
   if (/^(?:さっきの(?:話|思い出)|この(?:話|思い出)|(?:私の)?思い出)(?:は|を)?忘れて(?:ほしい)?$/u.test(plain)) {
     delete memory.momentText;
+    delete memory.details;
     delete memory.momentPrompt;
     memory.momentPaused = true;
     return fixed("pass");
@@ -55,6 +61,11 @@ function personalMemoryReply(message, memory) {
     return fixed("pass");
   }
 
+  // Don't echo a frightening incident as an invitation to relive it.
+  if (/(?:暴行|暴力)(?:を)?(?:受け|され|振るわれ|ふるわれ)|(?:襲われ|殴られ|おそわれ|なぐられ)(?:た|そうになった)|(?:怖い|こわい)思いをした/u.test(plain)) {
+    delete memory.momentPrompt;
+    return memoryResponse("gentle", "");
+  }
   const school = /(?:小学校|中学校|高校|大学院?|専門学校|学校|中学|高校生活)(?:を|の)?(?:無事に)?卒業/u.test(text);
   if (school && !lonely && /卒業(?:した|しました|できた|したよ)/u.test(text)) {
     if (!memory.momentPaused) memory.momentPrompt = "tell";
@@ -68,15 +79,23 @@ function personalMemoryReply(message, memory) {
   if (knownMoment && (recall || (!memory.momentPaused && (missingAgain || missesArtist)))) {
     memory.momentPaused = false;
     memory.momentPrompt = "reflect";
+    const details = memory.details || {};
+    if (details.feeling || details.seat) {
+      const scene = [details.place, details.seat, details.item].filter(Boolean).join("、");
+      const detail = scene || knownMoment;
+      return memoryResponse("stay", details.feeling && !detail.includes(details.feeling)
+        ? detail + "、" + details.feeling : detail);
+    }
     const reminder = knownMoment.split("、").find(part => keepsakeDetail.test(part) && part.length >= 10) || knownMoment;
-    return personal(chooseCareLine(memory, "moment-recall", [
-      `さっき「${reminder}」って話してくれたね。あの話、もう少し聞いてもいい？`,
-      `「${reminder}」っていう言葉が残ってるよ。今はその続きを話したい？　今日はここで一緒にいるだけでもいいよ。`
-    ]));
+    return memoryResponse(chooseCareLine(memory, "moment-recall", ["again", "together"]), reminder);
   }
   if (missesArtist && !memory.momentPaused) {
     memory.momentPrompt = "tell";
     return fixed("loss");
+  }
+  if (knownMoment && !memory.momentPaused && memory.momentPrompt !== "tell") {
+    const more = rememberMore(text, memory);
+    if (more) return more;
   }
 
   // Buttons, explicit requests and ordinary topic changes still use the
@@ -110,15 +129,21 @@ function personalMemoryReply(message, memory) {
     if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(message)) return fixed("invite");
     const excerpt = momentExcerpt(message);
     memory.momentText = excerpt;
+    memory.details = momentDetails(text);
     memory.momentPrompt = "reflect";
     const photographed = /(?:写真|チェキ).{0,14}(?:撮った|撮れた|撮ってもらった)|(?:撮った|撮れた)(?:写真|チェキ)/u.test(text);
-    const question = photographed ? "その一枚を見返すと、どんな気持ちになる？" : "そのときのこと、今思い返すとどんな感じ？";
-    const opening = excerpt.endsWith("こと") ? `${excerpt}、聞かせてくれてありがと。` : `「${excerpt}」って話してくれたんだね。`;
-    return personal(opening + question);
+    return memoryResponse(photographed ? "photo" : "prompt", excerpt);
   }
-  if (memory.momentPrompt === "reflect" && knownMoment) {
+  if (["reflect", "continue"].includes(memory.momentPrompt) && knownMoment) {
     delete memory.momentPrompt;
+    if (/笑ってた|変顔だった|ピースしてた|真顔だった/u.test(text) && /チェキ|写真/u.test(knownMoment)) return continuation(memory,"poseAgain");
+    if (/そのチェキ|その写真|見返し|見返す|部屋に飾|大事にし/u.test(text) && /チェキ|写真/u.test(knownMoment)) return continuation(memory,"memoryPhoto");
+    if (/ただ聞いて|聞くだけ|黙って|言葉にならない/u.test(text)) return continuation(memory,"quiet");
+    if (/[？?]/u.test(text) || /作った|できた|ショート|ロング|バーチャル/u.test(text)) return null;
     return fixed("acknowledge");
+  }
+  if (memory.momentPrompt === "listen" && /^(?:うん|はい|えっと|それでね|そうなの|あのね)[。!…]*$/u.test(plain)) {
+    return continuation(memory, "listening");
   }
   if (memory.momentPrompt === "listen") {
     return {emotion: "neutral", text: chooseCareLine(memory, "moment-listen", [memoryLines.keepListening, memoryLines.acknowledge])};

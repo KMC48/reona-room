@@ -42,7 +42,9 @@ const [roomScene, setRoomScene]''')
     js = replace(js, 'reactionId:i,photoLean,clock};', 'reactionId:i,photoLean,clock,fullBody};')
     js = replace(js, 'function Q(t){var s,k,C,P,U,O,D,X;', 'let previousFullBody;function Q(t){var s,k,C,P,U,O,D,X;')
     js = replace(js, 'if(et&&!V&&!eh&&', 'if(previousFullBody!==ee.fullBody){V=true;previousFullBody=ee.fullBody;}if(et&&!V&&!eh&&')
-    js = replace(js, 'Math.min(J/1100,(Z-40)/1120)', 'Math.min(J/1100,ee.fullBody?(Z-12)/portraitHeight:(Z-40)/1120)')
+    # Leave room above the dialogue for the portrait printed on the oversized tee.
+    js = replace(js, 'Math.min(J/1100,(Z-40)/1120)',
+                 'Math.min(J/1100,ee.fullBody?(Z-12)/portraitHeight:(Z-40)/(n.outfit==="tshirt" && Z>=340 ? 1600 : 1120))')
     js = replace(js, 'x:J/2-512*G,y:24}', 'x:J/2-512*G,y:ee.fullBody?6:24}')
     return stage_expression_menu(js, html, replace)
 

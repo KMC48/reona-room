@@ -1,0 +1,81 @@
+/* The visitor's words and the character's spoken line have different roles. */
+.dialogue-bubble p .memory-excerpt, .chat-message.assistant p .memory-excerpt {
+  display: block;
+  margin-bottom: .32em;
+  color: #75535b;
+  font-size: max(12px, .85em);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .room-header .wordmark { gap: 7px; letter-spacing: .06em; }
+}
+
+/* Match the light in the venue on the rendered character, never on the
+   original sprites, lettering, controls or standard paper background. */
+.stage[data-room-scene="tower-records"] .character-canvas {
+  filter: brightness(.98) saturate(.98) drop-shadow(2px -1px 5px #d7dcff3d);
+}
+.stage[data-room-scene="tower-records"][data-lighting="warm"] .character-canvas {
+  filter: sepia(.065) brightness(1.01) drop-shadow(-2px 0 5px #ffdbac42);
+}
+.stage[data-room-scene="christmas-live"] .character-canvas {
+  filter: sepia(.08) saturate(1.03) drop-shadow(1px -1px 5px #ffdfb547);
+}
+.stage[data-room-scene="tif"] .character-canvas {
+  filter: brightness(1.017) drop-shadow(1px 1px 4px #deedff45);
+}
+.stage[data-room-scene="budokan"] .character-canvas {
+  filter: brightness(.99) drop-shadow(-2px 0 5px #ffebd540);
+}
+.stage:not([data-room-scene]) .stage-bottom > span:first-child {
+  text-shadow: 0 0 2px #fff9eccc, 0 0 5px #fff9ec;
+}
+.stage[data-room-scene] .stage-bottom > span:first-child {
+  text-shadow: 0 1px 3px #221815bf;
+}
+.stage .stage-top > .voice-note {
+  top: calc(100% + 49px);
+  max-width: min(180px, 38%);
+  pointer-events: none;
+}
+@media (max-width: 570px) {
+  .stage .stage-top > .voice-note { max-width: 27%; line-height: 1.38; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .character-canvas { transition: filter .32s ease; }
+  .stage .focus-expression-toggle { transition: opacity .18s ease; }
+  .stage:has(.dialogue-meta .waveform) .focus-expression-toggle:not(:focus-visible,:hover,[aria-expanded="true"]) {
+    opacity: .87;
+  }
+}
+
+/* Keep both rows of conversation starters above the fixed input on phones. */
+.memory-section .linked-quote {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 22px 8px 13px;
+  border-left: 2px solid #925366;
+  background: #f5ede6;
+  color: #583c3a;
+  font: inherit;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.memory-section .linked-quote small { color: #75434f; font-size: 12px; }
+.memory-section .linked-quote:hover { background: #f3e5dc; }
+.memory-section .linked-quote:focus-visible { outline: 2px solid #814958; outline-offset: 2px; }
+@media (max-width: 740px) and (min-height: 575px) {
+  .room:not(.room-focus,.room-meeting) .stage:has(.dialogue-bubble[data-greeting]) {
+    --entry-stage-height: max(272px, calc(var(--chat-stage-space) - 252px));
+  }
+  .conversation-section > .suggestions:not(:empty) { gap: 6px; }
+  .conversation-section > .suggestions > button { padding-inline: 9px; }
+}
+@media (max-width: 349px) {
+  .conversation-section > .suggestions > button { font-size: 12px; padding-inline: 6px; letter-spacing: 0; }
+}
