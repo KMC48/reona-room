@@ -1,0 +1,113 @@
+"""Test phone controls, keyboard-independent layout and blocked fullscreen requests."""
+import argparse
+from urllib.parse import urljoin
+
+from playwright.sync_api import expect, sync_playwright
+
+from preview_room import preview
+
+
+def check(browser, url, width, height, mode):
+    with browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
+                             has_touch=True, locale="ja-JP", reduced_motion="reduce") as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        if mode == "denied":
+            page.add_init_script("""Object.defineProperty(document, "fullscreenEnabled", {value:true});
+            Element.prototype.requestFullscreen = async function() {
+              throw new TypeError("Fullscreen not allowed")
+            };""")
+        else:
+            page.add_init_script("""
+              Object.defineProperty(document, "fullscreenEnabled", {value:false});
+              Object.defineProperty(navigator, "userAgent", {value:"iPhone"});
+            """)
+            if mode == "standalone":
+                page.add_init_script('Object.defineProperty(navigator, "standalone", {value:true});')
+        page.goto(url)
+        page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
+        manifest = page.locator('link[rel=manifest]').evaluate("link => link.href")
+        info = context.request.get(manifest).json()
+        assert info["display"] == "standalone"
+        assert urljoin(manifest, info["start_url"]) == urljoin(manifest, info["scope"]) == page.url
+
+        def toolbar(count):
+            assert page.locator(".stage-top").evaluate("""(bar, count) => {
+              const bounds = bar.getBoundingClientRect();
+              const boxes = [...bar.querySelectorAll("button")].filter(el => el.getClientRects().length)
+                .map(el => el.getBoundingClientRect());
+              return boxes.length === count && boxes.every((box,i) => box.top >= bounds.top &&
+                box.bottom <= bounds.bottom && box.width >= 40 && box.height >= 40 &&
+                box.right <= bounds.right+1 && (!i || boxes[i-1].right <= box.left));
+            }""", count)
+
+        toolbar(4)
+        assert page.evaluate("""() => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          const stage = box(".stage"), bubble = box(".dialogue-bubble");
+          const choices = box(".conversation-section > .suggestions"), input = box(".conversation-section .chat-form");
+          return stage.height >= innerHeight*.57 && bubble.height <= stage.height*.20 &&
+            choices.bottom <= input.top && input.bottom <= innerHeight && document.body.scrollWidth <= innerWidth;
+        }""")
+        settings = page.get_by_role("button", name="見た目", exact=True)
+        settings.tap()
+        for name, value in [("衣装", "tshirt"), ("髪型", "short")]:
+            picker = page.get_by_role("combobox", name=name, exact=True)
+            expect(picker).to_be_visible()
+            picker.select_option(value)
+        page.get_by_role("radio", name="TIF", exact=True).check()
+        settings.tap()
+        expect(page.locator(".stage")).to_have_attribute("data-room-scene", "tif")
+        page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
+        expect(page.locator(".character-canvas")).to_have_attribute("aria-label", "ショートヘア、Tシャツのれおな・いつもの")
+        page.locator(".stage-expand").tap()
+        toolbar(4 if mode == "standalone" else 5)
+        caption = page.locator(".dialogue-bubble p").text_content()
+        if mode != "standalone":
+            screen = page.locator(".stage-screen:not(.stage-voice)")
+            expect(screen).to_have_accessible_name("全画面表示の方法" if mode == "unsupported" else "全画面表示にする")
+            screen.tap()
+            help_box = page.get_by_role("dialog")
+            expect(help_box).to_be_visible()
+            expect(help_box).to_contain_text("ホーム画面に追加")
+            if mode == "unsupported":
+                expect(help_box).to_contain_text("Safari")
+                help_box.get_by_role("button", name="閉じる").tap()
+            else:
+                page.keyboard.press("Escape")
+            expect(help_box).to_be_hidden()
+            expect(page.locator(".room-focus")).to_be_visible()
+            assert page.locator(".dialogue-bubble p").text_content() == caption
+        assert page.locator(".focus-interactions").evaluate("""bar => {
+          const r = s => bar.querySelector(s).getBoundingClientRect();
+          return r(".focus-memory-toggle").right + 4 <= r(".chat-form").left &&
+            r(".chat-form").right <= innerWidth && r("input").width > 100;
+        }""")
+        page.locator(".focus-memory-toggle").tap()
+        expect(page.locator(".focus-memory-list")).to_be_visible()
+        page.locator(".focus-memory-toggle").tap()
+        page.locator(".stage-expand").tap()
+        expect(page.locator(".room-focus")).to_have_count(0)
+        assert not errors, errors
+        print(f"{width}x{height} {mode} PASS", flush=True)
+
+
+def run(url, webkit):
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch() if webkit else pw.chromium.launch(channel="chrome")
+        for dims in [(393, 654, "unsupported"), (320, 568, "denied"), (390, 844, "standalone")]:
+            check(browser, url, *dims)
+        browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url", nargs="?")
+    parser.add_argument("--webkit", action="store_true")
+    args = parser.parse_args()
+    if args.url:
+        run(args.url, args.webkit)
+    else:
+        with preview() as address:
+            run(address, args.webkit)

@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from preview_room import ROOT, preview
+from check_room import choose
 
 lines = json.loads((ROOT / "room/next-lines.json").read_bytes())
 
@@ -51,14 +52,14 @@ def check(browser, url, width):
         send("ロングとショート、どっちが好き？", "hairChoice")
         send("ショート派", "shortOther")
         clear()
-        page.get_by_role("combobox", name="髪型", exact=True).select_option("short")
+        choose(page, "short", "髪型")
         send("ショートにしたんだね", "hairShort")
         send("似合ってる", "detail")
         send("ロングとショート、どっちが好き？", "hairChoice")
         send("どっちも！", "both")
         clear()
-        page.get_by_role("combobox", name="髪型", exact=True).select_option("twintails")
-        page.get_by_role("combobox", name="衣装", exact=True).select_option("tshirt")
+        choose(page, "twintails", "髪型")
+        choose(page, "tshirt")
         send("ツインテール似合ってる！", "detail")
         send("そのＴシャツかわいい", "どこが好き")
         send("ピンクのイラスト", "detail")

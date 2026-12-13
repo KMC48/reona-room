@@ -1,0 +1,12 @@
+{
+  "name": "REONA ROOM",
+  "short_name": "REONA ROOM",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#f9f6ef",
+  "theme_color": "#f9f6ef",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

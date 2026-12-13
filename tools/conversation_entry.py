@@ -16,10 +16,13 @@ def suggestions(choices, static=False):
             f'<button type="button">{escape(choice)}</button>' for choice in choices
         ) + '</div>'
     values = json.dumps(choices, ensure_ascii=False, separators=(",", ":"))
+    label = "choice"
     if choices == STARTERS:
         values = "(followUpPrompts[H.current.lastTurn] ?? " + values + ")"
+        label = "mobileStage&&!conversationActive?phoneText(choice):choice"
     return ('(0,r.jsx)("div",{className:"suggestions",children:' + values +
-            '.map(choice=>(0,r.jsx)("button",{type:"button",onClick:()=>W(choice),children:choice},choice))})')
+            '.map(choice=>(0,r.jsx)("button",{type:"button","aria-label":mobileStage?choice:undefined,'
+            'onClick:()=>W(choice),children:' + label + '},choice))})')
 
 
 def panel_html(panel):

@@ -18,8 +18,19 @@ CHEKI_LABEL = "チェキメッセージ"
 VIDEO_SOURCES = json.loads((ROOT / "room/video-sources.json").read_bytes())
 
 
-def choose(page, key):
-    page.get_by_role("combobox", name="衣装", exact=True).select_option(key)
+def open_appearance(page):
+    trigger = page.locator(".room-display-trigger")
+    expect(trigger).to_be_visible()
+    if trigger.inner_text() == "見た目" and trigger.get_attribute("aria-expanded") != "true":
+        trigger.click()
+    return trigger
+
+
+def choose(page, key, name="衣装"):
+    trigger = open_appearance(page)
+    page.get_by_role("combobox", name=name, exact=True).select_option(key)
+    if trigger.get_attribute("aria-expanded") == "true":
+        trigger.click()
 
 
 def open_expressions(page):
@@ -30,6 +41,7 @@ def open_expressions(page):
 
 
 def hairstyles(page):
+    open_appearance(page)
     picker = page.get_by_role("combobox", name="髪型", exact=True)
     avatar = page.locator(".character-canvas")
     expect(picker).to_have_value("long")
@@ -51,9 +63,10 @@ def hairstyles(page):
         };
     })()""")
     page.reload(wait_until="domcontentloaded")
+    open_appearance(page)
     expect(picker).to_have_value("short")
     for style, label in [("short", "ショートヘア"), ("twintails", "ツインテール")]:
-        picker.select_option(style)
+        choose(page, style, "髪型")
         for key, item in json.loads((ROOT / "room/outfits.json").read_bytes()).items():
             choose(page, key)
             prefix = label + "、" + item["label"] + "のれおな・"
@@ -67,13 +80,16 @@ def hairstyles(page):
     choose(page, "tshirt")
     expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
     page.reload(wait_until="domcontentloaded")
+    open_appearance(page)
     expect(picker).to_have_value("twintails")
     expect(avatar).to_have_attribute("aria-label", re.compile("ツインテール、Tシャツ"), timeout=35000)
     page.get_by_role("button", name="キャラクターを大きく表示").click()
+    open_appearance(page)
     expect(picker).to_be_visible()
     picker.select_option("long")
     expect(avatar).to_have_attribute("aria-label", re.compile("ロングヘア、Tシャツのれおな"), timeout=35000)
     page.reload(wait_until="domcontentloaded")
+    open_appearance(page)
     expect(picker).to_have_value("long")
 
 
@@ -148,6 +164,10 @@ def outfit_poses(page):
     expect_painting("sailor", "")
     send(page, "照れて")
     expect_painting("sailor", "-shy")
+    # Changing outfits keeps the current expression. Choose neutral explicitly instead
+    # of relying on the one loading frame before the new outfit's shy pose is ready.
+    choose_expression(page, "いつもの")
+    expect_painting("sailor", "")
     for key in ("stage2", "stage3", "stage4", "stage"):
         choose(page, key)
         expect_painting(key, "")
@@ -306,7 +326,7 @@ def smile_variants(page):
     assert stage_eyes[0] != stage_eyes[1] and stage_eyes[0] == stage_eyes[2]
     select("照れる", "照れる")
     select("ステージ笑顔", "ステージ笑顔.*開け")
-    expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · ステージ笑顔")
+    expect(page.locator(".focus-expression-toggle")).to_have_accessible_name("表情 · ステージ笑顔")
     page.get_by_role("button", name="キャラクターを大きく表示").click()
     page.get_by_role("button", name="全画面表示にする").click()
     for eyes in ("閉じ", "開け"):
@@ -424,7 +444,7 @@ def check_collection_item(page, label, line):
     assert page.locator(".chat-message.user").count() <= users, "A collection button must not log words for the visitor"
     if label == CHEKI_LABEL:
         expressions = {"neutral": "いつもの", "happy": "笑う①", "shy": "照れる", "wave": "手を振る"}
-        expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · " + expressions[line["emotion"]])
+        expect(page.locator(".focus-expression-toggle")).to_have_accessible_name("表情 · " + expressions[line["emotion"]])
     return check_bubble(page, line)
 
 
@@ -511,7 +531,7 @@ def quotations(page):
     picker.select_option("C58")
     check_bubble(page, cheki[wave_index])
     expect(picker).to_have_value("C58")
-    expect(page.locator(".focus-expression-toggle")).to_have_text("表情 · 手を振る")
+    expect(page.locator(".focus-expression-toggle")).to_have_accessible_name("表情 · 手を振る")
     check_collection_item(page, QUOTE_LABEL, first)
     expect(picker).to_have_count(0)
     check_collection_item(page, CHEKI_LABEL, cheki[(wave_index + 1) % len(cheki)])
@@ -712,6 +732,11 @@ def shared_expression_menu(page):
           const bar = list.closest('.stage').querySelector('.stage-top').getBoundingClientRect();
           const toggle = list.previousElementSibling.getBoundingClientRect();
           const box = list.getBoundingClientRect();
+          if (list.closest('.stage-top')) {
+            return Math.abs(toggle.top - bar.top) < 2 && box.top >= bar.bottom &&
+              box.left >= stage.left && box.right <= stage.right && box.bottom <= stage.bottom &&
+              getComputedStyle(list).display === 'grid';
+          }
           return toggle.top >= bar.bottom - 1 && Math.abs(toggle.right - bar.right) < 20 &&
             Math.abs(box.right - toggle.right) < 2 && box.top >= toggle.bottom &&
             box.bottom <= stage.bottom && getComputedStyle(list).flexDirection === 'column';
@@ -722,7 +747,7 @@ def shared_expression_menu(page):
         expect(stop).to_have_attribute("aria-pressed", "true")
         stop.click()
         choose_expression(page, "笑う②")
-        expect(toggle).to_have_text("表情 · 笑う②")
+        expect(toggle).to_have_accessible_name("表情 · 笑う②")
         menu = open_expressions(page)
         expect(menu.get_by_role("button", name="笑う②")).to_have_attribute("aria-pressed", "true")
         toggle.press("Escape")
@@ -749,7 +774,7 @@ def room_controls(page):
     page.get_by_role("button", name="音声をオフにする").click()
     page.get_by_role("button", name="音声をオンにする").click()
     page.get_by_role("button", name="音声をオフにする").click()
-    settings = page.get_by_role("button", name="背景選択", exact=True)
+    settings = page.locator(".room-display-trigger")
     settings.click()
     expect(page.locator(".room-scene-label")).to_have_text([
         "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船", "強化計画", "TDCホール",
@@ -761,7 +786,7 @@ def room_controls(page):
     expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
-    wardrobe = page.locator(".stage-top .outfit-picker")
+    wardrobe = page.locator(".stage-top > .outfit-picker, .stage-top .focus-expression-toggle")
     default_toolbar = (wardrobe.bounding_box(), settings.bounding_box())
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
         page.get_by_role("radio", name=label, exact=True).check()
@@ -812,7 +837,7 @@ def room_controls(page):
     expect(rail.get_by_role("button")).to_have_count(9)
     rail.get_by_role("button", name="照れる", exact=True).click()
     expect(page.locator(".focus-controls")).to_have_count(0)
-    expect(toggle).to_have_text("表情 · 照れる")
+    expect(toggle).to_have_accessible_name("表情 · 照れる")
     toggle.click()
     page.get_by_role("textbox", name="キャラクターへのメッセージ").focus()
     expect(page.locator(".focus-controls")).to_have_count(0)
@@ -936,7 +961,7 @@ def readable_text(page):
 
 
 def full_body_view(page):
-    settings = page.get_by_role("button", name="背景選択", exact=True)
+    settings = page.locator(".room-display-trigger")
     option = page.get_by_role("checkbox", name="全身を表示", exact=True)
     settings.click()
     expect(option).not_to_be_checked()
@@ -997,7 +1022,7 @@ def mobile_conversation(browser, url):
         page = context.new_page()
         page.goto(url)
         page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
-        settings = page.get_by_role("button", name="背景選択", exact=True)
+        settings = page.get_by_role("button", name="見た目", exact=True)
         settings.tap()
         assert page.locator(".room-display-popup").evaluate("""popup =>
           popup.getBoundingClientRect().bottom <= popup.closest(".stage").getBoundingClientRect().bottom

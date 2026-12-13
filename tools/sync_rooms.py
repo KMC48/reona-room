@@ -51,7 +51,7 @@ def export():
         if p.parts[0] not in {"room", "tools", "voice", "wardrobe", "backgrounds",
                               "_next", "_not-found", "404"} and not (
                 p.name in {".gitignore", "README.md", ".nojekyll", "favicon.svg",
-                           "index.txt", "index.html", "404.html"} or name.startswith("__next.")):
+                           "index.txt", "index.html", "404.html", "manifest.webmanifest"} or name.startswith("__next.")):
             continue
         if p.parent == PAGES and p.name.startswith("page-") and p.name not in (BASE_PAGE, page):
             continue
