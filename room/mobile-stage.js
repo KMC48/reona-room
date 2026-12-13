@@ -60,14 +60,21 @@ function restoreCaption(onClick) {
 }
 
 // Scroll just the thumbnail strip, not the portrait or page behind it.
-function revealScene(stage) {
+function watchSceneSelection(stage) {
   const strip = stage.querySelector(".room-scene-grid");
   const selected = strip?.querySelector("input:checked")?.parentElement;
-  if (!selected || strip.scrollWidth <= strip.clientWidth) return;
-  const box = selected.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
-  if (box.left < bounds.left || box.right > bounds.right) {
-    strip.scrollLeft += box.left - bounds.left + (box.width - bounds.width) / 2;
+  if (!selected) return;
+  function reveal() {
+    const box = selected.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+    if (box.left < bounds.left || box.right > bounds.right) {
+      strip.scrollLeft += box.left - bounds.left + (box.width - bounds.width) / 2;
+    }
   }
+  reveal();
+  // Rotation can change from three columns to two after the window resize event.
+  const observer = new ResizeObserver(reveal);
+  observer.observe(selected);
+  return () => observer.disconnect();
 }
 
 function sceneStep(direction, selected, choose) {

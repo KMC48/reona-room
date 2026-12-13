@@ -273,7 +273,7 @@
 .stage .focus-expressions .focus-controls .panel-heading { top: -6px; }
 .room .focus-expressions .focus-controls .panel-heading .panel-close { padding: 0; }
 @media (max-width: 740px), (pointer: coarse) and (orientation: landscape) and (max-width: 960px) {
-  /* The controls occupy the bottom of the viewport, below the live portrait. */
+  /* Expanded view anchors the controls to the bottom of the viewport. */
   .room .stage:has(.room-display-popup) { container-type: normal; }
   .room .stage:has(.room-display-popup) .stage-bottom,
   .room:has(.room-display-popup) :is(.focus-interactions, .conversation-section .chat-form) {
@@ -294,6 +294,22 @@
     border-radius: 18px;
     scroll-padding-top: 68px;
     box-shadow: 0 -3px 24px #42232321, 0 2px 8px #52392b12;
+  }
+  /* In the inline view, make the stage the containing block for the fixed menu.
+     Leave room above for the header and below for the phone's safe area. */
+  .room:not(.room-focus,.room-meeting) .stage:has(.stage-top .room-display-popup) {
+    contain: layout;
+    height: calc(var(--chat-visible-height, 100dvh) - var(--entry-header-space, 64px) - env(safe-area-inset-bottom));
+    min-height: 0;
+  }
+  .room:not(.room-focus) .stage .stage-top .room-display-popup {
+    bottom: 0;
+    max-width: 100%;
+    max-height: min(264px, 50%);
+    border-radius: 16px 16px 0 0;
+  }
+  .room:not(.room-focus):has(.room-display-popup) .conversation-section[data-starters-open] > .suggestions {
+    position: static;
   }
   .mobile-appearance {
     display: grid;
@@ -375,12 +391,25 @@
   .room .mobile-appearance .appearance-picker select { font-size: 12px; }
 }
 @media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .room .stage-top:has(.mobile-appearance) {
+    --drawer-width: min(54vw, 385px);
+    --drawer-right: max(8px, env(safe-area-inset-right));
+  }
   .room .stage .stage-top .room-display-popup:has(.mobile-appearance) {
-    inset: auto max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) auto;
-    width: min(54vw, 385px);
+    inset: auto var(--drawer-right) max(6px, env(safe-area-inset-bottom)) auto;
+    width: var(--drawer-width);
     max-height: calc(100dvh - 70px);
   }
   .room-focus .stage .stage-top .room-display-popup:has(.mobile-appearance) { width: max(294px, 36vw); }
+  .room:not(.room-focus) .stage .stage-top:has(.mobile-appearance) {
+    left: auto;
+    right: calc(var(--drawer-right) + var(--drawer-width) + 6px);
+  }
+  .room:not(.room-focus) .stage .stage-top .room-display-popup:has(.mobile-appearance) {
+    bottom: 6px;
+    max-height: calc(100% - 12px);
+    border-radius: 18px;
+  }
   .room-focus .stage:has(.mobile-appearance) .portrait-window { translate: min(0px, calc(50vw - 420px)) 0; }
-  .room:not(.room-focus) .stage-top:has(.mobile-appearance) > :not(.room-display-menu) { visibility: hidden; }
+  .room:not(.room-focus) .stage-top:has(.mobile-appearance) > :not(.room-display-menu) { display: none; }
 }

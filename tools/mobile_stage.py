@@ -63,7 +63,7 @@ function changeCaption(hidden) {
   focusRoomControl(hidden ? ".caption-restore" : ".caption-close");
 }
 (0,n.useLayoutEffect)(() => {
-  if (mobileStage && displayMenu) revealScene(roomNode.current);
+  if (mobileStage && displayMenu) return watchSceneSelection(roomNode.current);
 }, [mobileStage, displayMenu, roomScene, N]);
 const screenHelp = (0,n.useRef)(null);
 const standalone = N && mobileStage && (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);

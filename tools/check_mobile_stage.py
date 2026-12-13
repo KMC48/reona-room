@@ -57,6 +57,25 @@ def check(browser, url, width, height, mode):
 
         def check_preview():
             expect(close_looks).to_be_visible()
+            # WebKit can update hit testing a frame after the input dock disappears.
+            page.wait_for_function("""() => {
+              const d = document.querySelector(".room-display-popup");
+              const rect = d.getBoundingClientRect(), stage = d.closest(".stage").getBoundingClientRect();
+              const room = d.closest(".room");
+              const controls = d.querySelectorAll(".scene-step, .room-scene-option input:checked, :scope > button");
+              const reachable = [...controls].every(control => {
+                const b = control.getBoundingClientRect();
+                return control.contains(document.elementFromPoint(b.left + b.width/2, b.bottom - 6));
+              });
+              if (!reachable || rect.bottom > innerHeight) return false;
+              if (room.classList.contains("room-focus")) return true;
+              const trigger = room.querySelector(".room-display-trigger").getBoundingClientRect();
+              const chat = room.querySelector(".conversation-section");
+              return rect.left >= stage.left && rect.right <= stage.right && rect.bottom <= stage.bottom &&
+                (trigger.bottom <= rect.top || trigger.right <= rect.left) &&
+                rect.bottom <= chat.getBoundingClientRect().top &&
+                rect.bottom <= chat.querySelector(".suggestions").getBoundingClientRect().top;
+            }""", timeout=5000)
             assert drawer.evaluate("""d => {
               const rect = d.getBoundingClientRect(), canvas = d.closest(".stage").querySelector("canvas");
               const c = canvas.getBoundingClientRect(), scale = Math.min(c.width / 1100, (c.height - 40) / 1120);
@@ -64,7 +83,7 @@ def check(browser, url, width, height, mode):
               const row = d.querySelector(".room-scene-grid").getBoundingClientRect();
               const selected = d.querySelector(".room-scene-grid input:checked").getBoundingClientRect();
               return d.scrollWidth <= d.clientWidth+1 && d.scrollHeight <= d.clientHeight+1 &&
-                rect.top > chin && document.elementFromPoint(x,chin) === canvas &&
+                (rect.left > x || rect.top > chin) && document.elementFromPoint(x,chin) === canvas &&
                 selected.left >= row.left-1 && selected.right <= row.right+1;
             }"""), "Keep the face, selected thumbnail and all controls visible"
 
@@ -138,6 +157,22 @@ def check(browser, url, width, height, mode):
         expect(page.locator(".dialogue-bubble .quote-source")).to_be_visible()
         page.locator(".stage-expand").tap()
         expect(page.locator(".room-focus")).to_have_count(0)
+        # Check an active conversation, then the pinned suggestions after tapping an empty input.
+        settings.tap()
+        check_preview()
+        close_looks.tap()
+        expect(drawer).to_be_hidden()
+        page.get_by_role("button", name="会話を終える").tap()
+        expect(page.locator(".dialogue-bubble[data-greeting]")).to_be_visible()
+        page.locator(".conversation-section .chat-form input").tap()
+        expect(page.locator(".conversation-section[data-starters-open]")).to_be_visible()
+        settings.tap()
+        check_preview()
+        page.set_viewport_size({"width": height, "height": width})
+        expect(page.locator(".room")).to_have_attribute("data-chat-viewport", "short")
+        check_preview()
+        close_looks.tap()
+        expect(page.locator(".conversation-section .chat-form")).to_be_visible()
         assert not errors, errors
         print(f"{width}x{height} {mode} PASS", flush=True)
 
