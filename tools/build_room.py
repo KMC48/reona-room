@@ -16,6 +16,7 @@ from smile_render import install as install_smile_render
 from smile_controls import install as install_smile_controls
 from room_display import install as install_room_display
 from mobile_stage import install as install_mobile_stage
+from turntable import install as install_turntable
 from performance import install as install_performance
 from room_target import PREFIX, ROOM
 
@@ -353,7 +354,8 @@ def build():
     js = expression_voice(js)
     js = install_performance(js, sub_once)
     js, html = install_mobile_stage(js, html, sub_once)
-    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css", DATA / "mobile-stage.css"])
+    js, html = install_turntable(js, html, sub_once, fingerprint, HAIR_LABELS)
+    css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css", DATA / "mobile-stage.css", DATA / "turntable.css"])
     js_bytes, css_bytes = js.encode(), css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"

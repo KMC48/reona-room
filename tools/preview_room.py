@@ -10,6 +10,12 @@ from room_target import PREFIX
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class PreviewServer(ThreadingHTTPServer):
+    # Windows can drop connections when WebKit requests a set of eight views
+    # and the next wardrobe selection arrives before the first set finishes.
+    request_queue_size = 64
+
+
 @contextmanager
 def preview(port=0):
     class Handler(SimpleHTTPRequestHandler):
@@ -23,7 +29,7 @@ def preview(port=0):
                 return str(candidate)
             return str(ROOT / ".missing")
 
-    with ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT))) as server:
+    with PreviewServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT))) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{server.server_port}{PREFIX}"
