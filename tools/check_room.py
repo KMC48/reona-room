@@ -1050,6 +1050,8 @@ def mobile_conversation(browser, url):
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", "yakatabune")
         page.get_by_role("radio", name="強化計画", exact=True).check()
         settings.tap()
+        # A touch can return before the menu closes and restores the reply.
+        expect(page.locator(".dialogue-bubble")).to_be_visible()
         monitor = page.locator(".stage > .kyoka-monitor")
         expect(monitor).to_be_visible()
         assert monitor.evaluate("""m => {
@@ -1062,6 +1064,7 @@ def mobile_conversation(browser, url):
         settings.tap()
         page.get_by_role("radio", name="TDCホール", exact=True).check()
         settings.tap()
+        expect(page.locator(".dialogue-bubble")).to_be_visible()
         assert page.locator(".stage").evaluate("""s => {
           const width = parseFloat(s.style.getPropertyValue("--tdc-width"));
           const y = parseFloat(s.style.getPropertyValue("--tdc-y"));
@@ -1074,6 +1077,7 @@ def mobile_conversation(browser, url):
         settings.tap()
         page.get_by_role("radio", name="標準", exact=True).check()
         settings.tap()
+        expect(page.locator(".dialogue-bubble")).to_be_visible()
         assert page.locator(".character-canvas").bounding_box()["x"] == hall_x, "TDC Hall moved the portrait"
         assert not page.locator(".stage").evaluate("s => s.style.getPropertyValue('--tdc-width')")
         field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
