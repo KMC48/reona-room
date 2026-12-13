@@ -1,5 +1,5 @@
 // In the original 4:3 photograph the five performers span x=40–54%, y=59–73%.
-// Frame them beside the portrait without stretching or retouching the photograph.
+// Frame only the photograph. The portrait keeps the same position as in other scenes.
 function frameTdc(stage) {
   const portrait = stage.querySelector(".portrait-window");
   function update() {
@@ -13,7 +13,6 @@ function frameTdc(stage) {
       Math.min((h - height) * .31, h * (h < 450 ? .58 : .70) - height * .73);
     stage.style.setProperty("--tdc-width", zoom * w + "px");
     stage.style.setProperty("--tdc-y", top + "px");
-    stage.style.setProperty("--tdc-offset", w * (split ? -.058 : .11) + "px");
   }
   update();
   const observer = new ResizeObserver(update);
@@ -21,6 +20,6 @@ function frameTdc(stage) {
   observer.observe(portrait);
   return () => {
     observer.disconnect();
-    for (const key of ["width", "y", "offset"]) stage.style.removeProperty("--tdc-" + key);
+    for (const key of ["width", "y"]) stage.style.removeProperty("--tdc-" + key);
   };
 }

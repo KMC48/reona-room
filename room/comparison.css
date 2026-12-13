@@ -26,7 +26,6 @@
   filter: brightness(1.017) drop-shadow(1px 1px 4px #deedff45);
 }
 .stage[data-room-scene="tdc-hall"] .character-canvas {
-  translate: var(--tdc-offset, 0px) 0;
   filter: drop-shadow(-2px -1px 5px #ffd79550) drop-shadow(2px 0 4px #fe798831);
 }
 .stage[data-room-scene="kyoka"] .character-canvas {

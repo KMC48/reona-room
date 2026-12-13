@@ -787,6 +787,7 @@ def room_controls(page):
     expect(hint).to_have_css("background-color", "rgba(0, 0, 0, 0)")
     portrait = page.locator(".portrait-window")
     default_frame = portrait.bounding_box()
+    default_canvas = portrait.locator(".character-canvas").bounding_box()
     wardrobe = page.locator(".stage-top > .outfit-picker, .stage-top .focus-expression-toggle")
     default_toolbar = (wardrobe.bounding_box(), settings.bounding_box())
     for label, key in [("月夜の部屋","rui"),("ピンクのドレッサー","kanon"),("夕暮れの部屋","iroha"),("ライブハウスの舞台裏","rena")]:
@@ -815,6 +816,7 @@ def room_controls(page):
         expect(stage).to_have_css("background-image", image)
         expect(page.locator(f'.room-scene-swatch[data-sample="{scene}"]')).to_have_css("background-image", image)
         assert portrait.bounding_box() == default_frame
+        assert portrait.locator(".character-canvas").bounding_box() == default_canvas, label
         assert (wardrobe.bounding_box(), settings.bounding_box()) == default_toolbar
     monitor = stage.locator(":scope > .kyoka-monitor")
     expect(monitor).to_be_visible()
@@ -970,6 +972,15 @@ def full_body_view(page):
     expect(option).to_have_count(0)
     stage = page.locator(".stage[data-full-body]")
     expect(stage).to_be_visible()
+    def check_background_alignment():
+        canvas = stage.locator(".character-canvas")
+        settings.click()
+        page.get_by_role("radio", name="標準", exact=True).check()
+        original_x = canvas.bounding_box()["x"]
+        page.get_by_role("radio", name="TDCホール", exact=True).check()
+        assert canvas.bounding_box()["x"] == original_x, "TDC Hall moved the full-body portrait"
+        settings.click()
+    check_background_alignment()
     # The outer rows of the actual rendered canvas must be clear at the head and shoes.
     # Check for painted pixels near the bottom as well, so a blank canvas cannot pass.
     def check_paint():
@@ -985,6 +996,7 @@ def full_body_view(page):
         expect(page.locator(".portrait-window")).to_have_attribute("aria-busy", "false")
         check_paint()
     page.get_by_role("button", name="キャラクターを大きく表示").click()
+    check_background_alignment()
     check_paint()
     settings.click()
     expect(option).to_be_checked()
@@ -1058,10 +1070,12 @@ def mobile_conversation(browser, url):
           return s.clientWidth > width * .60 && y + width * .75 * .59 >= 0 &&
             (rect.right - width * .46 <= reply.left || rect.top + y + width * .75 * .73 <= reply.top);
         }"""), "The performers must remain in frame and clear of the reply"
+        hall_x = page.locator(".character-canvas").bounding_box()["x"]
         settings.tap()
         page.get_by_role("radio", name="標準", exact=True).check()
         settings.tap()
-        assert not page.locator(".stage").evaluate("s => s.style.getPropertyValue('--tdc-offset')")
+        assert page.locator(".character-canvas").bounding_box()["x"] == hall_x, "TDC Hall moved the portrait"
+        assert not page.locator(".stage").evaluate("s => s.style.getPropertyValue('--tdc-width')")
         field = page.get_by_role("textbox", name="キャラクターへのメッセージ")
         def fits():
             # The renderer centers the 1024-wide body sprite and positions it 24px from the canvas top.
