@@ -52,17 +52,61 @@ def check(browser, url, width, height, mode):
         }""")
         settings = page.get_by_role("button", name="見た目", exact=True)
         settings.tap()
+        drawer = page.locator(".room-display-popup")
+        close_looks = page.get_by_role("button", name="見た目を閉じる")
+
+        def check_preview():
+            expect(close_looks).to_be_visible()
+            assert drawer.evaluate("""d => {
+              const rect = d.getBoundingClientRect(), canvas = d.closest(".stage").querySelector("canvas");
+              const c = canvas.getBoundingClientRect(), scale = Math.min(c.width / 1100, (c.height - 40) / 1120);
+              const x = c.left + c.width/2, chin = c.top + 24 + 445*scale;
+              const row = d.querySelector(".room-scene-grid").getBoundingClientRect();
+              const selected = d.querySelector(".room-scene-grid input:checked").getBoundingClientRect();
+              return d.scrollWidth <= d.clientWidth+1 && d.scrollHeight <= d.clientHeight+1 &&
+                rect.top > chin && document.elementFromPoint(x,chin) === canvas &&
+                selected.left >= row.left-1 && selected.right <= row.right+1;
+            }"""), "Keep the face, selected thumbnail and all controls visible"
+
+        check_preview()
+        prev = page.get_by_role("button", name="前の背景")
+        next_scene = page.get_by_role("button", name="次の背景")
+        prev.tap()
+        expect(page.locator(".stage")).to_have_attribute("data-room-scene", "rena")
+        check_preview()
+        next_scene.tap()
+        expect(page.get_by_role("radio", name="標準")).to_be_checked()
+        next_scene.tap()
+        expect(page.get_by_role("radio", name="青照明")).to_be_visible()
+        check_preview()
         for name, value in [("衣装", "tshirt"), ("髪型", "short")]:
             picker = page.get_by_role("combobox", name=name, exact=True)
             expect(picker).to_be_visible()
             picker.select_option(value)
         page.get_by_role("radio", name="TIF", exact=True).check()
-        settings.tap()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", "tif")
         page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
         expect(page.locator(".character-canvas")).to_have_attribute("aria-label", "ショートヘア、Tシャツのれおな・いつもの")
+        check_preview()
+        close_looks.tap()
+        expect(drawer).to_be_hidden()
+        before = page.locator(".dialogue-bubble p").text_content()
+        hide = page.get_by_role("button", name="メッセージを隠す")
+        restore = page.get_by_role("button", name="メッセージを表示", exact=True)
+        hide.tap()
+        expect(page.locator(".dialogue-bubble")).to_be_hidden()
+        restore.tap()
+        assert page.locator(".dialogue-bubble p").text_content() == before
+        page.locator(".focus-expression-toggle").tap()
+        page.get_by_role("button", name="表情を閉じる").tap()
+        expect(page.locator(".focus-controls")).to_be_hidden()
         page.locator(".stage-expand").tap()
         toolbar(4 if mode == "standalone" else 5)
+        settings.tap()
+        check_preview()
+        close_looks.tap()
+        hide.tap()
+        restore.tap()
         caption = page.locator(".dialogue-bubble p").text_content()
         if mode != "standalone":
             screen = page.locator(".stage-screen:not(.stage-voice)")
@@ -86,7 +130,12 @@ def check(browser, url, width, height, mode):
         }""")
         page.locator(".focus-memory-toggle").tap()
         expect(page.locator(".focus-memory-list")).to_be_visible()
+        page.get_by_role("button", name="特典会でもらった言葉を閉じる").tap()
+        expect(page.locator(".focus-memory-list")).to_be_hidden()
+        hide.tap()
         page.locator(".focus-memory-toggle").tap()
+        page.locator(".focus-memory-list").get_by_role("button", name="動画メッセージ").tap()
+        expect(page.locator(".dialogue-bubble .quote-source")).to_be_visible()
         page.locator(".stage-expand").tap()
         expect(page.locator(".room-focus")).to_have_count(0)
         assert not errors, errors

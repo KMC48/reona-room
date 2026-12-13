@@ -29,6 +29,64 @@ function allowsFullscreen(room) {
   return !!room?.webkitRequestFullscreen && document.webkitFullscreenEnabled !== false;
 }
 
+function panelClose(label, onClick, className = "panel-close") {
+  return (0,r.jsx)("button", {
+    type: "button", className, "aria-label": label, title: label, onClick,
+    children: (0,r.jsx)("svg", {
+      viewBox: "0 0 24 24", width: 20, height: 20, fill: "none", stroke: "currentColor",
+      strokeWidth: 1.8, strokeLinecap: "round", "aria-hidden": true,
+      children: (0,r.jsx)("path", {d: "M6 6l12 12M18 6 6 18"})
+    })
+  });
+}
+
+function panelHeading(title, close) {
+  return (0,r.jsxs)("div", {className: "panel-heading", children: [
+    panelClose(title + "を閉じる", close),
+    (0,r.jsx)("span", {children: title})
+  ]});
+}
+
+function restoreCaption(onClick) {
+  return (0,r.jsx)("button", {
+    type: "button", className: "caption-restore", "aria-label": "メッセージを表示",
+    title: "メッセージを表示", onClick,
+    children: (0,r.jsx)("svg", {
+      viewBox: "0 0 24 24", width: 22, height: 22, fill: "none", stroke: "currentColor",
+      strokeWidth: 1.7, strokeLinejoin: "round", strokeLinecap: "round", "aria-hidden": true,
+      children: (0,r.jsx)("path", {d: "M4 17a3 3 0 0 1-1-2.3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-6 4v-4zM8 9h8m-8 4h5"})
+    })
+  });
+}
+
+// Scroll just the thumbnail strip, not the portrait or page behind it.
+function revealScene(stage) {
+  const strip = stage.querySelector(".room-scene-grid");
+  const selected = strip?.querySelector("input:checked")?.parentElement;
+  if (!selected || strip.scrollWidth <= strip.clientWidth) return;
+  const box = selected.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+  if (box.left < bounds.left || box.right > bounds.right) {
+    strip.scrollLeft += box.left - bounds.left + (box.width - bounds.width) / 2;
+  }
+}
+
+function sceneStep(direction, selected, choose) {
+  const label = direction < 0 ? "前の背景" : "次の背景";
+  const step = () => {
+    const index = roomBackgroundOptions.findIndex(([id]) => id === selected);
+    const count = roomBackgroundOptions.length;
+    choose(roomBackgroundOptions[(index + count + direction) % count][0]);
+  };
+  return (0,r.jsx)("button", {
+    type:"button", className:"scene-step", "aria-label":label, title:label, onClick:step,
+    children:(0,r.jsx)("svg", {
+      viewBox:"0 0 24 24", width:20, height:20, fill:"none", stroke:"currentColor",
+      strokeWidth:1.8, strokeLinecap:"round", strokeLinejoin:"round", "aria-hidden":true,
+      children:(0,r.jsx)("path", {d:direction < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"})
+    })
+  });
+}
+
 function ScreenHelp({dialogRef}) {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

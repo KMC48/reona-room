@@ -726,7 +726,8 @@ def shared_expression_menu(page):
         expect(page.locator(".emotion-section, .emotion-tag")).to_have_count(0)
         expect(toggle).to_have_count(1)
         menu = open_expressions(page)
-        assert menu.get_by_role("button").all_text_contents() == labels + ["おまかせ再生"]
+        assert menu.locator(":scope > button").all_text_contents() == labels + ["おまかせ再生"]
+        expect(menu.get_by_role("button", name="表情を閉じる")).to_be_visible()
         assert menu.evaluate("""list => {
           const stage = list.closest('.stage').getBoundingClientRect();
           const bar = list.closest('.stage').querySelector('.stage-top').getBoundingClientRect();
@@ -834,7 +835,7 @@ def room_controls(page):
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     rail = page.get_by_role("group", name="表情の選択")
-    expect(rail.get_by_role("button")).to_have_count(9)
+    expect(rail.locator(":scope > button")).to_have_count(9)
     rail.get_by_role("button", name="照れる", exact=True).click()
     expect(page.locator(".focus-controls")).to_have_count(0)
     expect(toggle).to_have_accessible_name("表情 · 照れる")
@@ -1024,9 +1025,14 @@ def mobile_conversation(browser, url):
         page.locator(".portrait-window[aria-busy=false]").wait_for(timeout=35000)
         settings = page.get_by_role("button", name="見た目", exact=True)
         settings.tap()
-        assert page.locator(".room-display-popup").evaluate("""popup =>
-          popup.getBoundingClientRect().bottom <= popup.closest(".stage").getBoundingClientRect().bottom
-        """), "The stage clips the background menu"
+        assert page.locator(".room-display-popup").evaluate("""popup => {
+          const box = popup.getBoundingClientRect();
+          const canvas = popup.closest(".stage").querySelector("canvas").getBoundingClientRect();
+          const x = canvas.left + canvas.width/2;
+          const y = canvas.top + 24 + 395 * Math.min(canvas.width/1100,(canvas.height-40)/1120);
+          return box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth &&
+            (box.left > x || box.top > y) && document.elementFromPoint(x,y).matches("canvas");
+        }"""), "The open drawer must be on screen and leave the portrait exposed"
         page.get_by_role("radio", name="ライブハウスの舞台裏", exact=True).check()
         page.get_by_role("radio", name="屋形船", exact=True).check()
         expect(page.locator(".stage")).to_have_attribute("data-room-scene", "yakatabune")

@@ -28,7 +28,7 @@ def install(js, html, replace):
     js = replace(js, 'const [roomScene, setRoomScene]', '''const [fullBody, setFullBody] = (0,n.useState)(false);
 (0,n.useLayoutEffect)(() => {
   if (fullBody) return fitFullBodyWindow(roomNode.current.querySelector(".stage"));
-}, [fullBody, N, visualOnly]);
+}, [fullBody, N, visualOnly, displayMenu]);
 const [roomScene, setRoomScene]''')
     js = replace(js, 'className:"stage","data-lighting"', 'className:"stage","data-full-body":fullBody||undefined,"data-lighting"')
     anchor = '(0,r.jsxs)("fieldset", {className:"room-scene-picker"'
