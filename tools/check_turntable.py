@@ -80,7 +80,9 @@ def check(browser, url, width, height, phone):
         picture = viewer.locator(".turn-painting img:visible")
         start_height = picture.bounding_box()["height"]
         viewer.get_by_role("button", name="アップ").click()
-        assert picture.bounding_box()["height"] > start_height * 1.4
+        # Reduced CSS transitions can still settle on the following paint.
+        page.wait_for_function("""height => document.querySelector(".turn-painting img:not([hidden])")
+            .getBoundingClientRect().height > height * 1.4""", arg=start_height, timeout=3000)
 
         # Compare every hairstyle without losing the rear view, zoom or background.
         scene.select_option("tdc-hall")
