@@ -212,6 +212,7 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
 .turn-stage {
   position: relative;
   isolation: isolate;
+  container-type: size;
   overflow: hidden;
   display: grid;
   align-items: center;
@@ -239,7 +240,6 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
     linear-gradient(125deg,#f4e9d8,#f7f0e4 48%,#e6e2dc);
 }
 .turn-view .turn-backdrop[data-sample=tdc-hall] { background-position: 46% 65%; }
-.turn-view .turn-backdrop[data-sample=tif] { background-position: 57% center; }
 .turn-view .turn-backdrop[data-sample=christmas-live] { background-position: 78% center; }
 .turn-view .turn-backdrop[data-sample=kyoka] { background-position: 55% center; }
 .turn-arch {
@@ -299,6 +299,47 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
    The close-up includes the hem artwork on both sides of the shirt. */
 .turn-painting img:not(:first-child) { transform: translate(-50%, -.65%); }
 .turn-view[data-closeup] .turn-painting img { height: min(172%, 310vw); }
+/* Keep the entrance in the upper part of the viewer. The wide background
+   gives us space to pan the plaque clear of her head, even in close-up. */
+.turn-view .turn-backdrop[data-sample=budokan] {
+  --room-scene-image: url("../../../backgrounds/budokan-wide.webp");
+  --plaque-offset: 15cqh;
+  /* The 3254 × 1210 image needs 43cqh of extra width on each side to pan. */
+  background-size: auto max((100cqw + 86cqh) * .372, clamp(107%, 122cqw, 134%));
+  background-position: calc(50% - clamp(var(--plaque-offset), 50cqw - 33cqh, 43cqh)) calc(30% - 4cqh);
+}
+.turn-view[data-closeup] .turn-backdrop[data-sample=budokan] { --plaque-offset: 18cqh; }
+
+/* TIF's floor runs from 81.5% to 95.5% down the original photo.
+   Keep the SMILE GARDEN sign above her and the shadows under her shoes. */
+.turn-view .turn-backdrop[data-sample=tif] {
+  background-size: auto max(213%, 68cqw);
+  background-position: calc(50% + min(17cqw, max(0px, 70cqh - 50cqw))) 84.7%;
+}
+.turn-backdrop[data-sample=tif] ~ .turn-painting { top: 16%; bottom: 7%; }
+.turn-backdrop[data-sample=tif] ~ .turn-ground {
+  bottom: 8.4%;
+  width: min(50%, 32cqh);
+  height: 5.5%;
+  background: radial-gradient(ellipse 24% 31% at 50% 49%, #2e142fb5, transparent),
+              radial-gradient(ellipse, #3c162d80, #69204e40 38%, transparent 70%);
+}
+
+/* In tall viewers show the front lip of the stage and fit both signs. */
+@container (aspect-ratio < 9/10) {
+  .turn-view .turn-backdrop[data-sample=tif] {
+    background-size: auto clamp(133%, 234cqw, 182%);
+    background-position: calc(50% + 17cqw) bottom;
+  }
+  .turn-backdrop[data-sample=tif] ~ .turn-painting {
+    top: clamp(16%, 103cqh - 112cqw, 39%);
+    bottom: 11%;
+  }
+  .turn-backdrop[data-sample=tif] ~ .turn-ground { bottom: 12.2%; }
+  /* On a very tall screen the left arrow would cover the TIF lettering. */
+  .turn-backdrop[data-sample=tif] ~ .turn-arrow { top: clamp(50%, 100cqh - 65cqw, 64%); }
+}
+
 .turn-view .turn-arrow {
   position: absolute;
   left: var(--edge);
