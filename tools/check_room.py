@@ -724,6 +724,13 @@ def shared_expression_menu(page):
         if mode == "全画面":
             page.get_by_role("button", name="全画面表示にする").click()
             assert page.evaluate("!!document.fullscreenElement")
+        if mode != "通常" and page.viewport_size["width"] > 740:
+            assert page.locator(".dialogue-bubble").evaluate("""bubble => {
+              const box = bubble.getBoundingClientRect();
+              const hint = document.querySelector('.stage-bottom span').getBoundingClientRect();
+              const gap = document.querySelector('.focus-interactions').getBoundingClientRect().top - box.bottom;
+              return gap >= 20 && gap <= 36 && (box.bottom + 4 <= hint.top || hint.right + 12 <= box.left);
+            }"""), f"Keep the desktop caption near the input and clear of the touch hint ({mode})"
         expect(page.locator(".emotion-section, .emotion-tag")).to_have_count(0)
         expect(toggle).to_have_count(1)
         menu = open_expressions(page)
