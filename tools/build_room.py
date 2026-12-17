@@ -18,7 +18,7 @@ from room_display import install as install_room_display
 from mobile_stage import install as install_mobile_stage
 from turntable import install as install_turntable
 from performance import install as install_performance
-from room_target import PREFIX, ROOM
+from room_target import PREFIX, ROOM, SITE, brand
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "room"
@@ -265,7 +265,7 @@ def voice_bank(js, required_texts):
 
 def build():
     entry = ROOT / "index.html"
-    html = entry.read_text("utf8")
+    html = entry.read_text("utf8").replace(f"/{ROOM}/", PREFIX)
     previous_js, = set(re.findall(r'page-[0-9a-f]{16}\.js', html))
     previous_css, = set(re.findall(r'/css/([0-9a-f]{16}\.css)', html))
     js = (CHUNKS / BASE_PAGE).read_text("utf8")
@@ -356,17 +356,20 @@ def build():
     js, html = install_mobile_stage(js, html, sub_once)
     js, html = install_turntable(js, html, sub_once, fingerprint, HAIR_LABELS)
     css = "\n".join(path.read_text("utf8") for path in [STYLES / BASE_STYLE, DATA / "wardrobe.css", DATA / "memory-layout.css", DATA / "mobile-chat.css", DATA / "conversation-entry.css", DATA / "room-ux.css", DATA / "venue-backgrounds.css", DATA / "comparison.css", DATA / "mobile-stage.css", DATA / "turntable.css"])
-    js_bytes, css_bytes = js.encode(), css.encode()
+    js_bytes = brand(js.replace(f"/{ROOM}/", PREFIX), SITE).encode()
+    css_bytes = css.encode()
     page = "page-" + fingerprint(js_bytes) + ".js"
     style = fingerprint(css_bytes) + ".css"
     (CHUNKS / page).write_bytes(js_bytes)
     (STYLES / style).write_bytes(css_bytes)
     # The HTML and Next navigation/flight payloads must point at the same files.
-    for path in [entry, *ROOT.glob("*.txt"), *(ROOT / "404").glob("*.html"), ROOT / "404.html",
+    for path in [entry, ROOT / "manifest.webmanifest", *CHUNKS.parent.glob("webpack-*.js"),
+                 *ROOT.glob("*.txt"), *(ROOT / "404").glob("*.html"), ROOT / "404.html",
                  *(ROOT / "_not-found").glob("*.html"), *(ROOT / "_not-found").glob("*.txt")]:
         old = path.read_bytes()
         updated = (html.encode() if path == entry else old).replace(previous_js.encode(), page.encode()).replace(previous_css.encode(), style.encode())
         updated = updated.replace("REONA ROOM — れおなの非公式ファンアート".encode(), b"REONA ROOM")
+        updated = brand(updated.decode().replace(f"/{ROOM}/", PREFIX), SITE).encode()
         if updated != old:
             path.write_bytes(updated)
     # Cached HTML can still request previous content-addressed assets.

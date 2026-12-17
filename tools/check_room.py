@@ -7,7 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 from preview_room import preview
-from room_target import ROOM
+from room_target import ROOM, TITLE
 from check_personal_conversation import personal_conversation
 from room_display import MEET_MODE_ENABLED
 
@@ -207,7 +207,8 @@ def room_labels(page):
     expect(page.locator(".conversation-section + .memory-section #memory-heading")).to_have_text(COLLECTION_HEADING)
     expect(page.get_by_role("button", name="れおなに話しかける", exact=True)).to_have_count(0)
     expect(page.locator(".stage-voice")).to_be_visible()
-    expect(page).to_have_title("REONA ROOM")
+    expect(page).to_have_title(TITLE)
+    expect(page.locator(".wordmark > span:last-child")).to_have_text(TITLE)
     expect(page.locator(".wordmark small")).to_have_count(0)
     expect(page.locator(".stage > .character-name")).to_have_count(0)
     expect(page.locator(".dialogue-meta > span:first-child")).to_have_text("れおな")

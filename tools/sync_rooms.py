@@ -7,10 +7,8 @@ import re
 import subprocess
 
 from build_room import BASE_PAGE, BASE_STYLE, ROOT, fingerprint
-from room_target import ROOM
+from room_target import SITE, NEXT, ORIGINAL, brand
 
-NEXT = "reona-room-next"
-ORIGINAL = "reona-room"
 PAGES = Path("_next/static/chunks/app")
 STYLES = Path("_next/static/css")
 
@@ -29,8 +27,10 @@ def checkout(root, name, clean):
 
 
 def translate(data):
-    return (data.replace(b"/reona-room-next/", b"/reona-room/")
-                .replace(b"reona-room-next.", b"reona-room."))
+    return (brand(data.decode("utf8"), ORIGINAL).encode("utf8")
+            .replace(b"/virtual-reona/", b"/reona-room/")
+            .replace(b"/reona-room-next/", b"/reona-room/")
+            .replace(b"reona-room-next.", b"reona-room."))
 
 
 def export():
@@ -65,8 +65,8 @@ def export():
                 raise SystemExit(f"Unexpected voice hash: {p}")
             audio.remove(p.name)
         if name == "tools/room_target.py":
-            data = data.replace(b'ROOM = "reona-room-next"', b'ROOM = "reona-room"')
-        elif p.parts[0] != "tools" and p.suffix in {".html", ".txt", ".js", ".css"}:
+            data = data.replace(b'SITE = "virtual-reona"', b'SITE = "reona-room"')
+        elif p.parts[0] != "tools" and p.suffix in {".html", ".txt", ".js", ".css", ".webmanifest"}:
             data = translate(data)
             if p.suffix in {".html", ".txt"}:
                 data = data.replace(page.encode(), target_page.encode()).replace(style.encode(), target_style.encode())
@@ -87,7 +87,7 @@ def main():
     mode.add_argument("--publish", action="store_true", help="Push matching, committed releases to both main branches")
     args = parser.parse_args()
     original = args.original.resolve()
-    if ROOM != NEXT or original == ROOT:
+    if SITE != NEXT or original == ROOT:
         raise SystemExit("Run from NEXT and specify the separate original checkout.")
     checkout(ROOT, NEXT, clean=True)
     checkout(original, ORIGINAL, clean=not args.check)

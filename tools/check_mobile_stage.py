@@ -5,6 +5,7 @@ from urllib.parse import urljoin
 from playwright.sync_api import expect, sync_playwright
 
 from preview_room import preview
+from room_target import TITLE
 
 
 def check(browser, url, width, height, mode):
@@ -30,6 +31,9 @@ def check(browser, url, width, height, mode):
         manifest = page.locator('link[rel=manifest]').evaluate("link => link.href")
         info = context.request.get(manifest).json()
         assert info["display"] == "standalone"
+        assert info["name"] == info["short_name"] == TITLE
+        expect(page).to_have_title(TITLE)
+        expect(page.locator(".wordmark > span:last-child")).to_have_text(TITLE)
         assert urljoin(manifest, info["start_url"]) == urljoin(manifest, info["scope"]) == page.url
 
         def toolbar(count):
