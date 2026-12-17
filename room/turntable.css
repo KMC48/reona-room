@@ -240,7 +240,6 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
     linear-gradient(125deg,#f4e9d8,#f7f0e4 48%,#e6e2dc);
 }
 .turn-view .turn-backdrop[data-sample=tdc-hall] { background-position: 46% 65%; }
-.turn-view .turn-backdrop[data-sample=christmas-live] { background-position: 78% center; }
 .turn-view .turn-backdrop[data-sample=kyoka] { background-position: 55% center; }
 .turn-arch {
   position: absolute;
@@ -299,6 +298,67 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
    The close-up includes the hem artwork on both sides of the shirt. */
 .turn-painting img:not(:first-child) { transform: translate(-50%, -.65%); }
 .turn-view[data-closeup] .turn-painting img { height: min(172%, 310vw); }
+
+/* The photo ends in the audience. Keep the projected face (x ≈ 764)
+   beside her and stop at 86% of the 1920 × 1440 photo, above the captions. */
+.turn-stage:has([data-sample=christmas-live]) {
+  --singer-x: min(70%, 50% + 22cqh);
+}
+.turn-view .turn-backdrop[data-sample=christmas-live] {
+  --screen-height: 78cqh;
+  --photo-height: clamp(94cqh, 129cqw, 142cqh);
+  --photo-x: max(29cqw - .53 * var(--photo-height), 50cqw - .728 * var(--photo-height));
+  background-color: #030303;
+  background-image: linear-gradient(90deg, #030303, transparent 7% 93%, #030303), var(--room-scene-image);
+  background-size: calc(var(--photo-height) * 4 / 3) var(--photo-height);
+  background-position: var(--photo-x) calc(var(--screen-height) - .86 * var(--photo-height));
+}
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=christmas-live]::before {
+  content: "";
+  position: absolute;
+  inset: var(--screen-height) 0 0;
+  box-shadow: 0 -.4cqh 1.2cqh #09070774;
+  background:
+    linear-gradient(#090707 0 3%, #060509c0 5%, transparent 19% 76%, #100d1759 80%,
+                    #94877e 81%, #272123 82%, #141115 84%, #09080b),
+    linear-gradient(transparent 31%, #10091c36 31.5%, #ffefc912 32.5%, transparent 34%),
+    radial-gradient(ellipse 43cqh 5.6cqh at var(--singer-x) 49%, #ffd9af, #cda389b3 35%, transparent 94%),
+    radial-gradient(ellipse at 30% top, #615453, transparent 68%),
+    linear-gradient(90deg, #0d0b16, #3c3240, #110e10);
+}
+/* Reflect only the visible screen in the polished floor. */
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=christmas-live]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--screen-height);
+  background: inherit;
+  transform-origin: center bottom;
+  transform: scaleY(-.22);
+  filter: blur(1cqh);
+  mask-image: linear-gradient(transparent, #0004 53%, #0005 85%, transparent 98%);
+}
+.turn-backdrop[data-sample=christmas-live] ~ .turn-painting { top: 9%; bottom: 9.5%; }
+.turn-backdrop[data-sample=christmas-live] ~ .turn-painting img,
+.turn-backdrop[data-sample=christmas-live] ~ .turn-ground { left: var(--singer-x); }
+.turn-backdrop[data-sample=christmas-live] ~ .turn-ground {
+  bottom: 10.8%;
+  width: 31cqh;
+  height: 5.3%;
+  background: radial-gradient(ellipse 22% 26% at 50% 48%, #0b0508ee 8%, transparent),
+              radial-gradient(ellipse 49% 49%, #160c11df, #160b1375 42%, transparent);
+}
+.turn-backdrop[data-sample=christmas-live] ~ .turn-arrow { top: max(13%, 28px); }
+.turn-view[data-closeup] .turn-backdrop[data-sample=christmas-live] {
+  --screen-height: 100cqh;
+  --photo-height: clamp(117cqh, 147cqw, 153cqh);
+  --photo-x: max(19.5cqw - .53 * var(--photo-height), 50cqw - .77 * var(--photo-height));
+}
+.turn-view[data-closeup] .turn-backdrop[data-sample=christmas-live] ~ .turn-painting img {
+  left: min(68%, 50% + 17cqh);
+  height: clamp(145%, 167cqw, 172%);
+}
+
 /* Frame the birthday live screen above the instruments. Keep her shoes
    just in front of the drum kit and above the audience railing. */
 .turn-view .turn-backdrop[data-sample=birthday-live-2025] {
