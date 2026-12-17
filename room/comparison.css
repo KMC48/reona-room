@@ -19,6 +19,7 @@
 .stage[data-room-scene="tower-records"][data-lighting="warm"] .character-canvas {
   filter: sepia(.065) brightness(1.01) drop-shadow(-2px 0 5px #ffdbac42);
 }
+.stage[data-room-scene="music-club"] .character-canvas,
 .stage[data-room-scene="christmas-live"] .character-canvas {
   filter: sepia(.08) saturate(1.03) drop-shadow(1px -1px 5px #ffdfb547);
 }

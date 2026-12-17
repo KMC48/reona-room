@@ -780,7 +780,8 @@ def room_controls(page):
     settings.click()
     expect(page.locator(".room-scene-label")).to_have_text([
         "標準", "タワレコ", "TIF", "武道館", "クリスマスライブ", "屋形船", "強化計画", "TDCホール",
-        "ラスト生誕祭2022", "バースデーライブ2025", "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
+        "ラスト生誕祭2022", "バースデーライブ2025", "けいおんの部室風",
+        "月夜の部屋", "ピンクのドレッサー", "夕暮れの部屋", "ライブハウスの舞台裏",
     ])
     expect(page.get_by_role("radio", name="標準", exact=True)).to_be_checked()
     hint = page.get_by_text("キャラクターをタッチしてみて", exact=True)
@@ -812,7 +813,8 @@ def room_controls(page):
     expect(page.get_by_role("group", name="タワレコの照明")).to_have_count(0)
     for label, scene in [("TIF", "tif"), ("クリスマスライブ", "christmas-live"), ("屋形船", "yakatabune"),
                          ("TDCホール", "tdc-hall"), ("ラスト生誕祭2022", "last-birthday-2022"),
-                         ("バースデーライブ2025", "birthday-live-2025"), ("強化計画", "kyoka")]:
+                         ("バースデーライブ2025", "birthday-live-2025"), ("けいおんの部室風", "music-club"),
+                         ("強化計画", "kyoka")]:
         page.get_by_role("radio", name=label, exact=True).check()
         image = re.compile(re.escape(f"/backgrounds/{scene}") + r"(?:-portrait)?\.webp")
         expect(stage).to_have_css("background-image", image)

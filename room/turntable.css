@@ -299,6 +299,29 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
 .turn-painting img:not(:first-child) { transform: translate(-50%, -.65%); }
 .turn-view[data-closeup] .turn-painting img { height: min(172%, 310vw); }
 
+/* Stand in the aisle between the guitars and the drums. */
+.turn-view .turn-backdrop[data-sample=music-club] { background-position: 45% 54%; }
+.turn-backdrop[data-sample=music-club] ~ .turn-painting { top: 9%; bottom: 9%; }
+.turn-backdrop[data-sample=music-club] ~ .turn-painting img {
+  filter: sepia(.08) saturate(1.03) drop-shadow(2px -1px 4px #ffdfb547);
+}
+.turn-backdrop[data-sample=music-club] ~ .turn-ground {
+  bottom: 10.4%;
+  width: min(52%, 38cqh);
+  height: 5.5%;
+  background: radial-gradient(ellipse 22% 30%, #230f0ac9, transparent),
+              radial-gradient(ellipse 42% 48% at 43% 50%, #431909b8, transparent);
+}
+.turn-backdrop[data-sample=music-club] ~ .turn-arrow { top: 79%; }
+@container (aspect-ratio < 11/10) {
+  .turn-view .turn-backdrop[data-sample=music-club] {
+    --room-scene-image: url("../../../backgrounds/music-club-portrait.webp");
+    background-position: 40% 60%;
+  }
+  .turn-backdrop[data-sample=music-club] ~ .turn-painting img,
+  .turn-backdrop[data-sample=music-club] ~ .turn-ground { left: 44%; }
+}
+
 /* The photo ends in the audience. Keep the projected face (x ≈ 764)
    beside her and stop at 86% of the 1920 × 1440 photo, above the captions. */
 .turn-stage:has([data-sample=christmas-live]) {

@@ -154,12 +154,14 @@ def venue_backgrounds(js):
     framing += "\n" + (DATA / "kyoka-framing.js").read_text("utf8")
     framing += "\n" + (DATA / "tdc-framing.js").read_text("utf8")
     framing += "\n" + (DATA / "birthday-framing.js").read_text("utf8")
+    framing += "\n" + (DATA / "music-club-framing.js").read_text("utf8")
     js = sub_once(js, 'const roomBackgroundOptions =', framing + '\nconst roomBackgroundOptions =')
     js = sub_once(js, '["default", "標準"],',
                   '["default", "標準"], ["tower-records", "タワレコ"], ["tif", "TIF"], '
                   '["budokan", "武道館"], ["christmas-live", "クリスマスライブ"], '
                   '["yakatabune", "屋形船"], ["kyoka", "強化計画"], ["tdc-hall", "TDCホール"], '
-                  '["last-birthday-2022", "ラスト生誕祭2022"], ["birthday-live-2025", "バースデーライブ2025"],')
+                  '["last-birthday-2022", "ラスト生誕祭2022"], ["birthday-live-2025", "バースデーライブ2025"], '
+                  '["music-club", "けいおんの部室風"],')
     js = sub_once(js, 'children:"背景設定"', 'children:"背景選択"')
     js = sub_once(js, 'function chooseRoomScene(id)', '''const [towerLight, setTowerLight] = (0,n.useState)("blue");
 (0,n.useLayoutEffect)(() => {
@@ -169,6 +171,7 @@ def venue_backgrounds(js):
   if (roomScene === "kyoka") return frameKyoka(roomNode.current.querySelector(".stage"));
   if (roomScene === "tdc-hall") return frameTdc(roomNode.current.querySelector(".stage"));
   if (roomScene === "last-birthday-2022") return frameLastBirthday(roomNode.current.querySelector(".stage"));
+  if (roomScene === "music-club") return frameMusicClub(roomNode.current.querySelector(".stage"));
 }, [roomScene, N, visualOnly, C]);
 
 function chooseRoomScene(id)''')

@@ -119,14 +119,20 @@ def check(browser, url, width, height, phone):
         page.mouse.up()
         facing(90)
         scenes = ["default", "tower-records", "tif", "budokan", "christmas-live", "yakatabune", "kyoka",
-                  "tdc-hall", "last-birthday-2022", "birthday-live-2025"]
+                  "tdc-hall", "last-birthday-2022", "birthday-live-2025", "music-club"]
         assert scene.locator("option").evaluate_all("options => options.map(o=>o.value)") == scenes
+        expect(scene.locator('option[value="music-club"]')).to_have_text("背景　けいおんの部室風")
         for value in scenes:
             scene.select_option(value)
             expect(viewer.locator(".turn-backdrop")).to_have_attribute("data-sample", value)
             if value != "default":
                 assert viewer.locator(".turn-backdrop").evaluate(
                     'el => getComputedStyle(el).backgroundImage.includes("backgrounds/")')
+            if value == "music-club":
+                assert viewer.locator(".turn-backdrop").evaluate("""el => {
+                    const file = el.clientWidth < 1.1 * el.clientHeight ? "music-club-portrait.webp" : "music-club.webp";
+                    return getComputedStyle(el).backgroundImage.includes(file);
+                }""")
         scene.select_option("tdc-hall")
         facing(90)
         viewer.get_by_role("button", name="360°回転を閉じる").click()
@@ -158,7 +164,8 @@ def check(browser, url, width, height, phone):
         # A room-only background must stay in the room, even after switching the viewer's scene.
         if not phone or width == 393:
             room_only = ["rui", "kanon", "iroha", "rena"]
-            for value in (["rena"] if phone else room_only + ["budokan", "last-birthday-2022", "birthday-live-2025"]):
+            inherited = ["budokan", "last-birthday-2022", "birthday-live-2025", "music-club"]
+            for value in (["rena"] if phone else room_only + inherited):
                 page.locator(".room-display-trigger").click()
                 choices = page.locator('input[name="room-background"]')
                 assert choices.evaluate_all("inputs => inputs.map(i=>i.value)") == scenes + room_only
