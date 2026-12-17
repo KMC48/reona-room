@@ -118,8 +118,9 @@ def check(browser, url, width, height, phone):
         page.mouse.move(x - 1.2*step, y, steps=5)
         page.mouse.up()
         facing(90)
-        expect(scene.locator("option")).to_have_count(12)
-        for value in scene.locator("option").evaluate_all("options => options.map(o=>o.value)"):
+        scenes = ["default", "tower-records", "tif", "budokan", "christmas-live", "yakatabune", "kyoka", "tdc-hall"]
+        assert scene.locator("option").evaluate_all("options => options.map(o=>o.value)") == scenes
+        for value in scenes:
             scene.select_option(value)
             expect(viewer.locator(".turn-backdrop")).to_have_attribute("data-sample", value)
             if value != "default":
@@ -152,6 +153,29 @@ def check(browser, url, width, height, phone):
         expect(viewer).to_have_count(0)
         expect(launch).to_be_focused()
         expect(page.locator(".conversation-section .chat-form")).to_be_visible()
+
+        # A room-only background must stay in the room, even after switching the viewer's scene.
+        if not phone or width == 393:
+            room_only = ["rui", "kanon", "iroha", "rena"]
+            for value in (["rena"] if phone else room_only + ["budokan"]):
+                page.locator(".room-display-trigger").click()
+                choices = page.locator('input[name="room-background"]')
+                assert choices.evaluate_all("inputs => inputs.map(i=>i.value)") == scenes + room_only
+                if phone:
+                    page.get_by_role("button", name="前の背景").click()
+                    page.get_by_role("button", name="見た目を閉じる").click()
+                else:
+                    page.locator(f'input[name="room-background"][value="{value}"]').check()
+                    page.locator(".room-display-trigger").click()
+                expect(page.locator(".stage")).to_have_attribute("data-room-scene", value)
+                open_view()
+                expected = "default" if value in room_only else value
+                expect(scene).to_have_value(expected)
+                expect(viewer.locator(".turn-backdrop")).to_have_attribute("data-sample", expected)
+                scene.select_option("tif")
+                viewer.locator(".turn-close").click()
+                expect(viewer).to_have_count(0)
+                expect(page.locator(".stage")).to_have_attribute("data-room-scene", value)
         assert not errors, errors
         print(f"360° 6 × 8 views {width}x{height} PASS", flush=True)
 

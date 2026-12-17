@@ -62,10 +62,13 @@ function mountTurntable(view, sources, scenes, scene, light, outfit = "tshirt", 
   if (view instanceof HTMLDialogElement) close.onclick = () => view.close();
   else close.remove();
 
-  for (const [id, title] of scenes) select.add(new Option("背景　" + title, id));
-  select.value = scene;
+  const roomOnly = new Set(["rui", "kanon", "iroha", "rena"]);
+  for (const [id, title] of scenes) {
+    if (!roomOnly.has(id)) select.add(new Option("背景　" + title, id));
+  }
+  select.value = roomOnly.has(scene) ? "default" : scene;
   backdrop.dataset.lighting = light;
-  backdrop.dataset.sample = scene;
+  backdrop.dataset.sample = select.value;
   select.onchange = () => { backdrop.dataset.sample = select.value; };
 
   let index = 0, drag = null;
