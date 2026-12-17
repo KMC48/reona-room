@@ -299,6 +299,54 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
    The close-up includes the hem artwork on both sides of the shirt. */
 .turn-painting img:not(:first-child) { transform: translate(-50%, -.65%); }
 .turn-view[data-closeup] .turn-painting img { height: min(172%, 310vw); }
+/* Frame the birthday live screen above the instruments. Keep her shoes
+   just in front of the drum kit and above the audience railing. */
+.turn-view .turn-backdrop[data-sample=birthday-live-2025] {
+  --photo-height: clamp(126cqh, 144cqw, 156cqh);
+  background-color: #08060d;
+  background-image: linear-gradient(90deg, #08060d, transparent 7%, transparent 93%, #08060d), var(--room-scene-image);
+  background-size: calc(.75 * var(--photo-height)) var(--photo-height);
+  background-position: 50% calc(92cqh - .79 * var(--photo-height));
+}
+.turn-backdrop[data-sample=birthday-live-2025] ~ .turn-painting { top: 14%; bottom: 6.5%; }
+.turn-backdrop[data-sample=birthday-live-2025] ~ .turn-ground { bottom: 8%; }
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=birthday-live-2025] ~ .turn-painting img,
+.turn-backdrop[data-sample=birthday-live-2025] ~ .turn-ground { left: 42%; }
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=birthday-live-2025] ~ .turn-arrow { top: 71%; }
+
+/* Fit both the display and her feet. The standee is on the right of the wide photo. */
+.turn-view .turn-backdrop[data-sample=last-birthday-2022] {
+  background-position: left 82%;
+}
+.turn-backdrop[data-sample=last-birthday-2022] ~ .turn-ground {
+  width: min(44%, 32cqh);
+  height: 5%;
+}
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-painting img,
+.turn-backdrop[data-sample=last-birthday-2022] ~ .turn-ground { left: 18%; }
+.turn-view:not([data-closeup]) .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-arrow {
+  top: min(87%, 100% - 28px);
+}
+@container (aspect-ratio < 6/5) {
+  .turn-view .turn-backdrop[data-sample=last-birthday-2022] {
+    --room-scene-image: url("../../../backgrounds/last-birthday-2022-portrait.webp");
+    background-size: max(119%, 75cqh) auto;
+    background-position: left 56%;
+  }
+  .turn-view:not([data-closeup]) .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-painting {
+    top: clamp(10%, 57cqh - 50cqw, 34%);
+    bottom: 8%;
+  }
+  .turn-view:not([data-closeup]) .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-painting img,
+  .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-ground { left: 78%; }
+  .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-ground { bottom: 9.6%; }
+  .turn-view:not([data-closeup]) .turn-backdrop[data-sample=last-birthday-2022] ~ .turn-arrow { top: 78%; }
+  .turn-view[data-closeup] .turn-backdrop[data-sample=last-birthday-2022] {
+    background-size: max(132%, 75cqh) auto;
+    background-position: 11% 68%;
+  }
+}
+
 /* Keep the entrance in the upper part of the viewer. The wide background
    gives us space to pan the plaque clear of her head, even in close-up. */
 .turn-view .turn-backdrop[data-sample=budokan] {
@@ -401,7 +449,7 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
   max-width: none;
   pointer-events: none;
 }
-.turn-scene { position: relative; min-width: 0; width: min(56%, 250px); }
+.turn-scene { position: relative; min-width: 0; width: min(100%, 270px); }
 .turn-scene svg { position: absolute; left: 12px; pointer-events: none; }
 .turn-hair::after, .turn-scene::after {
   content: "";
@@ -472,6 +520,17 @@ html:has(dialog.turn-view[open]) { overflow: hidden; }
   .turn-view .turn-reset, .turn-view .turn-zoom { padding-inline: 8px; }
   .turn-scene svg, .turn-mark { display: none; }
   .turn-scene select { padding-left: 10px; }
+}
+/* Retain the full scene name on compact screens. */
+.turn-actions { container-type: inline-size; }
+@container (max-width: 364px) {
+  .turn-scene svg, .turn-view .turn-reset svg { display: none; }
+  .turn-scene select { font-size: 12px; padding-left: 8px; }
+  .turn-view .turn-reset { padding-inline: 8px; }
+}
+@container (max-width: 292px) {
+  .turn-view .turn-reset { width: 44px; font-size: 0; gap: 0; }
+  .turn-view .turn-reset svg { display: block; }
 }
 /* Leave room for the browser bars and home indicator on short landscape screens. */
 @media (min-width: 540px) and (max-height: 330px) {

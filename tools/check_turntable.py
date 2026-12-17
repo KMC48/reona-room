@@ -118,7 +118,8 @@ def check(browser, url, width, height, phone):
         page.mouse.move(x - 1.2*step, y, steps=5)
         page.mouse.up()
         facing(90)
-        scenes = ["default", "tower-records", "tif", "budokan", "christmas-live", "yakatabune", "kyoka", "tdc-hall"]
+        scenes = ["default", "tower-records", "tif", "budokan", "christmas-live", "yakatabune", "kyoka",
+                  "tdc-hall", "last-birthday-2022", "birthday-live-2025"]
         assert scene.locator("option").evaluate_all("options => options.map(o=>o.value)") == scenes
         for value in scenes:
             scene.select_option(value)
@@ -157,7 +158,7 @@ def check(browser, url, width, height, phone):
         # A room-only background must stay in the room, even after switching the viewer's scene.
         if not phone or width == 393:
             room_only = ["rui", "kanon", "iroha", "rena"]
-            for value in (["rena"] if phone else room_only + ["budokan"]):
+            for value in (["rena"] if phone else room_only + ["budokan", "last-birthday-2022", "birthday-live-2025"]):
                 page.locator(".room-display-trigger").click()
                 choices = page.locator('input[name="room-background"]')
                 assert choices.evaluate_all("inputs => inputs.map(i=>i.value)") == scenes + room_only

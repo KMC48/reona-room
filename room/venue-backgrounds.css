@@ -1,3 +1,38 @@
+.stage[data-room-scene="birthday-live-2025"],
+.room-scene-swatch[data-sample="birthday-live-2025"] {
+  --room-scene-image: url("../../../backgrounds/birthday-live-2025.webp");
+  background-position: 47% 48%;
+}
+
+.stage[data-room-scene="birthday-live-2025"] {
+  background-position: 45% 63%;
+}
+
+.room-scene-swatch[data-sample="birthday-live-2025"] + .room-scene-label {
+  max-inline-size: 5.4em;
+  align-self: center;
+}
+
+.stage[data-room-scene="last-birthday-2022"],
+.room-scene-swatch[data-sample="last-birthday-2022"] {
+  --room-scene-image: url("../../../backgrounds/last-birthday-2022.webp");
+  background-position: 36% 40%;
+}
+
+.stage[data-room-scene="last-birthday-2022"] {
+  background-size: var(--birthday-width, cover);
+}
+
+.stage[data-room-scene="last-birthday-2022"][data-birthday-portrait] {
+  --room-scene-image: url("../../../backgrounds/last-birthday-2022-portrait.webp");
+  background-position: calc(50% + var(--birthday-width) * .102) var(--birthday-y);
+}
+
+.room-scene-swatch[data-sample="last-birthday-2022"] + .room-scene-label,
+.room-scene-swatch[data-sample="birthday-live-2025"] + .room-scene-label {
+  letter-spacing: -.06em;
+}
+
 .stage[data-room-scene="tdc-hall"],
 .room-scene-swatch[data-sample="tdc-hall"] {
   --room-scene-image: url("../../../backgrounds/tdc-hall.webp");
